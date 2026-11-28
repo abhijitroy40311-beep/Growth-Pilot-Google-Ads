@@ -458,7 +458,7 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
 
 test('apiSecurity restricts CORS to approved origins and bounds sliding-window rate limiter', () => {
   assert.equal(isAllowedOrigin('https://growthpilotagency-ten.vercel.app'), true);
-  assert.equal(isAllowedOrigin('https://growthpilot-google-ads.agancy.workers.dev'), true);
+  assert.equal(isAllowedOrigin('https://growthpilotagency-ten.vercel.app'), true);
   assert.equal(isAllowedOrigin('http://localhost:3000'), true);
   assert.equal(isAllowedOrigin('https://evil.example'), false);
   assert.equal(isAllowedOrigin(undefined), false);
@@ -499,7 +499,7 @@ test('workerHandler enforces strict CORS, distributed rate limit binding, and 64
     new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
       method: 'POST',
       headers: {
-        Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+        Origin: 'https://growthpilotagency-ten.vercel.app',
         'Content-Type': 'application/json',
         'CF-Connecting-IP': '198.51.100.11',
       },
@@ -520,7 +520,7 @@ test('workerHandler enforces strict CORS, distributed rate limit binding, and 64
     new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
       method: 'POST',
       headers: {
-        Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+        Origin: 'https://growthpilotagency-ten.vercel.app',
         'Content-Type': 'application/json',
         'CF-Connecting-IP': '198.51.100.12',
       },

@@ -4,7 +4,7 @@ export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 8;
 
 const STATIC_ALLOWED_ORIGIN_SET = new Set<string>([
   'https://growthpilotagency-ten.vercel.app',
-  'https://growthpilot-google-ads.agancy.workers.dev',
+  'https://growthpilotagency-ten.vercel.app',
 ]);
 
 /**
