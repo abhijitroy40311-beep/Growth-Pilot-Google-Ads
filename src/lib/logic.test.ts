@@ -366,7 +366,7 @@ test('CANONICAL_ROUTE_META includes /faq, marks /thank-you noindex, and excludes
 
 test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, and delegates static assets', async () => {
   const healthRes = await workerHandler.fetch(
-    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/health'),
+    new Request('https://growthpilotagency-ten.vercel.app/api/health'),
     {
       EMAILJS_SERVICE_ID: 'service_test',
       EMAILJS_TEMPLATE_ID: 'template_test',
@@ -384,7 +384,7 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
   assert.equal(healthBody.emailjs.privateKeyConfigured, true);
 
   const badContactRes = await workerHandler.fetch(
-    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
@@ -394,7 +394,7 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
   assert.equal(badContactRes.status, 400);
 
   const missingEnvRes = await workerHandler.fetch(
-    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -419,30 +419,30 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
   assert.ok(missingEnvJson.emailError.includes('EMAILJS_SERVICE_ID'));
 
   const redirectRes = await workerHandler.fetch(
-    new Request('https://growthpilot-google-ads.agancy.workers.dev/work/'),
+    new Request('https://growthpilotagency-ten.vercel.app/work/'),
     {}
   );
   assert.equal(redirectRes.status, 301);
   assert.equal(
     redirectRes.headers.get('location'),
-    'https://growthpilot-google-ads.agancy.workers.dev/projects'
+    'https://growthpilotagency-ten.vercel.app/projects'
   );
 
   for (const oldPath of ['/dental-implant-marketing', '/dental-implant-marketing/']) {
     const dentalRedirectRes = await workerHandler.fetch(
-      new Request(`https://growthpilot-google-ads.agancy.workers.dev${oldPath}`),
+      new Request(`https://growthpilotagency-ten.vercel.app${oldPath}`),
       {}
     );
     assert.equal(dentalRedirectRes.status, 301);
     assert.equal(
       dentalRedirectRes.headers.get('location'),
-      'https://growthpilot-google-ads.agancy.workers.dev/services'
+      'https://growthpilotagency-ten.vercel.app/services'
     );
   }
 
   let assetsCalled = false;
   const assetRes = await workerHandler.fetch(
-    new Request('https://growthpilot-google-ads.agancy.workers.dev/services'),
+    new Request('https://growthpilotagency-ten.vercel.app/services'),
     {
       ASSETS: {
         async fetch() {
@@ -481,7 +481,7 @@ test('apiSecurity restricts CORS to approved origins and bounds sliding-window r
 
 test('workerHandler enforces strict CORS, distributed rate limit binding, and 64KB payload limits', async () => {
   const corsReject = await workerHandler.fetch(
-    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
       method: 'POST',
       headers: {
         Origin: 'https://untrusted.example',
@@ -496,7 +496,7 @@ test('workerHandler enforces strict CORS, distributed rate limit binding, and 64
   assert.equal(corsReject.headers.get('Access-Control-Allow-Origin'), null);
 
   const edgeThrottled = await workerHandler.fetch(
-    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
       method: 'POST',
       headers: {
         Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
@@ -517,7 +517,7 @@ test('workerHandler enforces strict CORS, distributed rate limit binding, and 64
   assert.equal(edgeThrottled.headers.get('Retry-After'), '60');
 
   const oversized = await workerHandler.fetch(
-    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
       method: 'POST',
       headers: {
         Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
