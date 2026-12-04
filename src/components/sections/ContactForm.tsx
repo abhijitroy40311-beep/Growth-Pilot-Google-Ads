@@ -19,6 +19,7 @@ import {
   buildEmailJsTemplateParams,
   buildWhatsAppContactUrl,
   buildWhatsAppInquiryMessage,
+  isStaticHostApiUnavailable,
 } from '../../lib/validation';
 import { servicesData } from '../../data/services';
 import { siteConfig } from '../../data/siteConfig';
@@ -108,7 +109,17 @@ export const ContactForm: React.FC = () => {
     [navigate]
   );
 
-  const focusFirstErrorField = (validationErrors: ContactFormErrors) => {
+  const scrollAndFocusErrorAlert = () => {
+    window.requestAnimationFrame(() => {
+      errorAlertRef.current?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
+      errorAlertRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  const focusFirstErrorField = (validationErrors: ContactFormErrors): boolean => {
     const orderedFields: (keyof ContactFormPayload)[] = [
       'name',
       'businessName',
@@ -120,15 +131,15 @@ export const ContactForm: React.FC = () => {
       'consent',
     ];
     const firstKey = orderedFields.find((key) => Boolean(validationErrors[key]));
-    if (!firstKey || !formRef.current) return;
+    if (!firstKey || !formRef.current) return false;
     const fieldEl = formRef.current.querySelector<HTMLElement>(`[name="${firstKey}"]`);
-    if (fieldEl) {
-      fieldEl.focus({ preventScroll: true });
-      fieldEl.scrollIntoView({
-        behavior: reducedMotion ? 'auto' : 'smooth',
-        block: 'center',
-      });
-    }
+    if (!fieldEl) return false;
+    fieldEl.focus({ preventScroll: true });
+    fieldEl.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
+    return true;
   };
 
   const finalizeAndRedirectToThankYou = (nextReceipt: SubmissionReceipt) => {
@@ -205,7 +216,14 @@ export const ContactForm: React.FC = () => {
     const validation = validateContactForm(formData);
     if (!validation.valid) {
       setErrors(validation.errors);
-      window.requestAnimationFrame(() => focusFirstErrorField(validation.errors));
+      window.requestAnimationFrame(() => {
+        if (!focusFirstErrorField(validation.errors)) {
+          setServerError(
+            'Unable to submit your inquiry right now. Please verify your details and try again.'
+          );
+          scrollAndFocusErrorAlert();
+        }
+      });
       return;
     }
 
@@ -226,13 +244,7 @@ export const ContactForm: React.FC = () => {
         diagnostic,
         formData: validation.sanitized,
       });
-      window.requestAnimationFrame(() => {
-        errorAlertRef.current?.scrollIntoView({
-          behavior: reducedMotion ? 'auto' : 'smooth',
-          block: 'center',
-        });
-        errorAlertRef.current?.focus({ preventScroll: true });
-      });
+      scrollAndFocusErrorAlert();
     };
 
     try {
@@ -250,19 +262,44 @@ export const ContactForm: React.FC = () => {
       });
 
       const resContentType = response.headers.get('content-type') || '';
-      const isJson = resContentType.includes('application/json');
+      const isJson = resContentType.toLowerCase().includes('application/json');
+      const isHtmlResponse = resContentType.toLowerCase().includes('text/html');
+      const staticHostUnavailable = isStaticHostApiUnavailable(
+        response.status,
+        resContentType
+      );
 
       if (isJson) {
         const data = await response.json();
 
-        if (response.status === 400 || response.status === 429) {
+        if (response.status === 429) {
+          recordDeliveryFailure(
+            data.message ||
+              'Too many inquiries were sent from this connection. Please use WhatsApp or your Email App below to send your brief directly.',
+            'Rate limit exceeded (HTTP 429). Please use WhatsApp or your Email App below to send your brief directly.'
+          );
+          return;
+        }
+
+        if (response.status === 400) {
+          const nextErrors: ContactFormErrors =
+            data.errors && typeof data.errors === 'object' ? data.errors : {};
           if (data.errors) {
-            setErrors(data.errors);
+            setErrors(nextErrors);
           }
           setServerError(
             data.message ||
-            'Unable to submit your inquiry right now. Please verify your details and try again.'
+              'Unable to submit your inquiry right now. Please verify your details and try again.'
           );
+          window.requestAnimationFrame(() => {
+            if (!focusFirstErrorField(nextErrors)) {
+              errorAlertRef.current?.scrollIntoView({
+                behavior: reducedMotion ? 'auto' : 'smooth',
+                block: 'center',
+              });
+              errorAlertRef.current?.focus({ preventScroll: true });
+            }
+          });
           return;
         }
 
@@ -290,7 +327,7 @@ export const ContactForm: React.FC = () => {
       }
 
       // 2. Fallback to @emailjs/browser ONLY when static preview host has no backend API (404/405/HTML)
-      if ((response.status === 404 || response.status === 405) && serviceId && templateId && publicKey) {
+      if (staticHostUnavailable && serviceId && templateId && publicKey) {
         try {
           const templateParams = buildEmailJsTemplateParams(
             validation.sanitized,
@@ -328,22 +365,28 @@ export const ContactForm: React.FC = () => {
               : sdkErr instanceof Error
                 ? sdkErr.message
                 : 'EmailJS dispatch failed';
+          const apiNote = isHtmlResponse
+            ? ` (backend API returned HTML instead of JSON on HTTP ${response.status})`
+            : '';
           recordDeliveryFailure(
             'Unable to send your inquiry via email right now. Please use WhatsApp or your Email App below to send it directly.',
-            `EmailJS (${serviceId} / ${templateId}): ${sdkMsg}`
+            `EmailJS (${serviceId} / ${templateId}): ${sdkMsg}${apiNote}`
           );
           return;
         }
       }
 
-      if (response.status === 404 || response.status === 405) {
+      if (staticHostUnavailable) {
         const missingBuildVars: string[] = [];
         if (!serviceId) missingBuildVars.push('VITE_EMAILJS_SERVICE_ID');
         if (!templateId) missingBuildVars.push('VITE_EMAILJS_TEMPLATE_ID');
         if (!publicKey) missingBuildVars.push('VITE_EMAILJS_PUBLIC_KEY');
+        const apiDetail = isHtmlResponse
+          ? `Backend API returned HTML instead of JSON (HTTP ${response.status})`
+          : `API returned HTTP ${response.status}`;
         recordDeliveryFailure(
           'Our backend inquiry endpoint is unavailable on this static host, and browser fallback EmailJS keys are missing in this build. Please use WhatsApp or your Email App below to send your brief directly.',
-          `API returned HTTP ${response.status}${missingBuildVars.length ? ` (missing fallback ${missingBuildVars.join(', ')})` : ''}`
+          `${apiDetail}${missingBuildVars.length ? ` (missing fallback ${missingBuildVars.join(', ')})` : ''}`
         );
         return;
       }
@@ -417,6 +460,15 @@ export const ContactForm: React.FC = () => {
                     href={whatsappFollowupHref}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() =>
+                      trackConversionEvent('whatsapp_click', {
+                        contact_method: 'whatsapp',
+                        event_category: 'lead_fallback',
+                        event_label: 'contact_form_fallback_whatsapp',
+                        inquiry_id: failedDelivery.inquiryId,
+                        service_of_interest: failedDelivery.formData.serviceOfInterest,
+                      })
+                    }
                     className="inline-flex min-h-[40px] items-center gap-2 rounded-md bg-[#25D366] px-4 py-2 text-xs font-semibold text-[#090A0D] hover:bg-[#1ebe5d] transition-colors whitespace-nowrap shrink-0"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden="true" />
@@ -426,6 +478,15 @@ export const ContactForm: React.FC = () => {
                 {fallbackMailtoHref && (
                   <a
                     href={fallbackMailtoHref}
+                    onClick={() =>
+                      trackConversionEvent('email_click', {
+                        contact_method: 'email',
+                        event_category: 'lead_fallback',
+                        event_label: 'contact_form_fallback_email',
+                        inquiry_id: failedDelivery.inquiryId,
+                        service_of_interest: failedDelivery.formData.serviceOfInterest,
+                      })
+                    }
                     className="inline-flex min-h-[40px] items-center gap-2 rounded-md bg-[#F4F5F7] px-4 py-2 text-xs font-semibold text-[#090A0D] hover:bg-[#18C4A8] transition-colors whitespace-nowrap shrink-0"
                   >
                     <Mail className="h-4 w-4" aria-hidden="true" />

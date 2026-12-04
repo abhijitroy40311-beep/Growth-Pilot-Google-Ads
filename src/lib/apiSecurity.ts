@@ -4,8 +4,18 @@ export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 8;
 
 const STATIC_ALLOWED_ORIGIN_SET = new Set<string>([
   'https://growthpilot-google-ads.agancy.workers.dev',
-  'https://growthpilot-google-ads.agancy.workers.dev',
+  'https://growthpilotagency-ten.vercel.app',
 ]);
+
+export interface ResolveRuntimeOriginsOptions {
+  env?: Record<string, string | undefined>;
+  defaultOrigin?: string;
+}
+
+export interface ResolvedRuntimeOrigins {
+  allowedOrigins: string[];
+  outboundOrigin: string;
+}
 
 /**
  * Normalizes a candidate origin string to `scheme://host[:port]` or returns null.
@@ -21,6 +31,61 @@ export function normalizeOrigin(rawOrigin: string | undefined | null): string | 
   } catch {
     return null;
   }
+}
+
+function normalizeCandidateOrigin(
+  rawValue: string | undefined | null,
+  assumeHttpsForBareHost = false
+): string | null {
+  if (!rawValue) return null;
+  const trimmed = rawValue.trim();
+  if (!trimmed) return null;
+  const candidate =
+    assumeHttpsForBareHost && !/^https?:\/\//i.test(trimmed)
+      ? `https://${trimmed}`
+      : trimmed;
+  return normalizeOrigin(candidate);
+}
+
+/**
+ * Derives allowed CORS/request origins and the outbound EmailJS Origin header strictly
+ * from trusted server/platform configuration (`APP_URL`, `VITE_APP_URL`, Vercel env vars,
+ * static production origins, and an explicit server defaultOrigin) — never from Host or
+ * X-Forwarded-Host request headers.
+ */
+export function resolveRuntimeOrigins(
+  options?: ResolveRuntimeOriginsOptions
+): ResolvedRuntimeOrigins {
+  const sourceEnv: Record<string, string | undefined> =
+    options?.env ?? (typeof process !== 'undefined' && process.env ? process.env : {});
+
+  const envCandidates = [
+    normalizeCandidateOrigin(sourceEnv.APP_URL),
+    normalizeCandidateOrigin(sourceEnv.VITE_APP_URL),
+    normalizeCandidateOrigin(sourceEnv.VERCEL_PROJECT_PRODUCTION_URL, true),
+    normalizeCandidateOrigin(sourceEnv.VERCEL_URL, true),
+    normalizeCandidateOrigin(sourceEnv.VERCEL_BRANCH_URL, true),
+  ].filter((origin): origin is string => Boolean(origin));
+
+  const defaultCandidate = normalizeCandidateOrigin(options?.defaultOrigin);
+
+  const allowedSet = new Set<string>(envCandidates);
+  if (defaultCandidate) {
+    allowedSet.add(defaultCandidate);
+  }
+  for (const staticOrigin of STATIC_ALLOWED_ORIGIN_SET) {
+    allowedSet.add(staticOrigin);
+  }
+
+  const outboundOrigin =
+    envCandidates[0] ||
+    defaultCandidate ||
+    'https://growthpilotagency-ten.vercel.app';
+
+  return {
+    allowedOrigins: Array.from(allowedSet),
+    outboundOrigin,
+  };
 }
 
 /**

@@ -10,6 +10,8 @@ import {
   validateContactForm,
   ContactFormPayload,
   buildEmailJsTemplateParams,
+  normalizeClientInquiryId,
+  normalizeSubmittedAt,
 } from './src/lib/validation.js';
 import {
   readEmailJsServerConfig,
@@ -20,6 +22,7 @@ import {
   createRateLimiter,
   extractClientIp,
   isAllowedOrigin,
+  resolveRuntimeOrigins,
 } from './src/lib/apiSecurity.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -221,7 +224,10 @@ async function startServer() {
 
   app.use('/api', (req, res, next) => {
     const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
-    const configuredOrigins = [process.env.APP_URL, process.env.VITE_APP_URL];
+    const { allowedOrigins: configuredOrigins } = resolveRuntimeOrigins({
+      env: process.env,
+      defaultOrigin: `http://localhost:${PORT}`,
+    });
     const allowedMethods = req.path === '/health' ? 'GET, HEAD, OPTIONS' : 'POST, OPTIONS';
     const corsHeaders = buildStrictCorsHeaders(originHeader, allowedMethods, configuredOrigins);
     for (const [k, v] of Object.entries(corsHeaders)) {
@@ -290,17 +296,8 @@ async function startServer() {
       return;
     }
 
-    const inquiryId =
-      typeof req.body?.inquiryId === 'string' && req.body.inquiryId.startsWith('GP-')
-        ? req.body.inquiryId
-        : `GP-${Date.now().toString(36).toUpperCase()}-${Math.random()
-          .toString(36)
-          .substring(2, 6)
-          .toUpperCase()}`;
-    const submittedAt =
-      typeof req.body?.submittedAt === 'string'
-        ? req.body.submittedAt
-        : new Date().toISOString();
+    const inquiryId = normalizeClientInquiryId(req.body?.inquiryId);
+    const submittedAt = normalizeSubmittedAt(req.body?.submittedAt);
 
     const emailConfig = readEmailJsServerConfig();
     const templateParams = buildEmailJsTemplateParams(
@@ -310,8 +307,10 @@ async function startServer() {
       emailConfig.recipientEmail
     );
 
-    const origin =
-      process.env.APP_URL || process.env.VITE_APP_URL || `http://localhost:${PORT}`;
+    const { outboundOrigin: origin } = resolveRuntimeOrigins({
+      env: process.env,
+      defaultOrigin: `http://localhost:${PORT}`,
+    });
 
     const dispatchResult = await dispatchEmailJsRest({
       config: emailConfig,

@@ -48,6 +48,38 @@ export interface EmailJsTemplateParams extends Record<string, string> {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_REGEX = /^[0-9+\-() .\s]{6,25}$/;
+const CLIENT_INQUIRY_ID_REGEX = /^GP-[A-Za-z0-9-]{3,40}$/;
+
+export function isStaticHostApiUnavailable(status: number, contentType: string): boolean {
+  if (status === 404 || status === 405) return true;
+  if (status >= 200 && status < 300 && contentType.toLowerCase().includes('text/html')) {
+    return true;
+  }
+  return false;
+}
+
+export function normalizeClientInquiryId(raw: unknown): string {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (CLIENT_INQUIRY_ID_REGEX.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return `GP-${Date.now().toString(36).toUpperCase()}-${Math.random()
+    .toString(36)
+    .substring(2, 6)
+    .toUpperCase()}`;
+}
+
+export function normalizeSubmittedAt(raw: unknown): string {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed.length > 0 && trimmed.length <= 64 && !Number.isNaN(Date.parse(trimmed))) {
+      return trimmed;
+    }
+  }
+  return new Date().toISOString();
+}
 
 export function isValidOptionalUrl(input: string): boolean {
   const trimmed = input.trim();

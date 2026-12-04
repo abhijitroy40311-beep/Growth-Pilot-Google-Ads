@@ -7,6 +7,9 @@ import {
   buildWhatsAppContactUrl,
   isValidSubmissionReceipt,
   resolveThankYouReceipt,
+  isStaticHostApiUnavailable,
+  normalizeClientInquiryId,
+  normalizeSubmittedAt,
 } from './validation';
 import { filterProjects, filterFAQs, resolveJourneyStage } from './filterLogic';
 import {
@@ -22,6 +25,7 @@ import {
   isAllowedOrigin,
   buildStrictCorsHeaders,
   createRateLimiter,
+  resolveRuntimeOrigins,
 } from './apiSecurity';
 import contactHandler from '../../api/contact';
 import healthHandler from '../../api/health';
@@ -623,5 +627,250 @@ test('Vercel contactHandler & healthHandler enforce CORS, 413 size limit, and 42
   );
   assert.equal(throttled.state.statusCode, 429);
   assert.ok(throttled.state.headers['retry-after']);
+});
+
+function createMockNodeResponse() {
+  const state: { statusCode: number; headers: Record<string, string>; body: string } = {
+    statusCode: 200,
+    headers: {},
+    body: '',
+  };
+  return {
+    state,
+    res: {
+      set statusCode(c: number) {
+        state.statusCode = c;
+      },
+      get statusCode() {
+        return state.statusCode;
+      },
+      setHeader(k: string, v: string) {
+        state.headers[k.toLowerCase()] = String(v);
+      },
+      end(chunk?: string) {
+        if (chunk) state.body = chunk;
+      },
+    },
+  };
+}
+
+test('isStaticHostApiUnavailable detects 404/405 and 2xx HTML SPA fallbacks only', () => {
+  assert.equal(isStaticHostApiUnavailable(404, ''), true);
+  assert.equal(isStaticHostApiUnavailable(404, 'text/html'), true);
+  assert.equal(isStaticHostApiUnavailable(405, 'application/json'), true);
+  assert.equal(isStaticHostApiUnavailable(200, 'text/html; charset=utf-8'), true);
+  assert.equal(isStaticHostApiUnavailable(200, 'TEXT/HTML'), true);
+
+  assert.equal(isStaticHostApiUnavailable(200, 'application/json'), false);
+  assert.equal(isStaticHostApiUnavailable(502, 'text/html'), false);
+  assert.equal(isStaticHostApiUnavailable(500, 'text/html'), false);
+  assert.equal(isStaticHostApiUnavailable(403, 'text/html'), false);
+});
+
+test('normalizeClientInquiryId and normalizeSubmittedAt preserve valid values and sanitize invalid inputs', () => {
+  assert.equal(normalizeClientInquiryId('GP-TEST-01'), 'GP-TEST-01');
+  assert.equal(normalizeClientInquiryId('GP-M9XYZ-1234'), 'GP-M9XYZ-1234');
+  assert.equal(normalizeClientInquiryId('GP-LEAD-001'), 'GP-LEAD-001');
+  assert.equal(normalizeClientInquiryId('  GP-TEST-01  '), 'GP-TEST-01');
+
+  const invalidIds: unknown[] = [
+    '',
+    null,
+    undefined,
+    'INVALID-123',
+    'GP-ab',
+    'GP-BAD!CHARS',
+    `GP-${'A'.repeat(45)}`,
+  ];
+  for (const invalid of invalidIds) {
+    const generated = normalizeClientInquiryId(invalid);
+    assert.match(generated, /^GP-[A-Za-z0-9-]{3,40}$/);
+    assert.notEqual(generated, invalid);
+  }
+
+  assert.equal(normalizeSubmittedAt('2026-10-21T10:50:00.000Z'), '2026-10-21T10:50:00.000Z');
+  assert.equal(normalizeSubmittedAt('  2026-12-04T14:30:00Z  '), '2026-12-04T14:30:00Z');
+
+  const oversizedDate = `2026-10-21T10:50:00.${'0'.repeat(50)}Z`;
+  assert.ok(oversizedDate.length > 64);
+  for (const invalidDate of ['', '   ', 'not-a-date', null, undefined, oversizedDate]) {
+    const normalized = normalizeSubmittedAt(invalidDate);
+    assert.ok(!Number.isNaN(Date.parse(normalized)));
+    assert.match(normalized, /^\d{4}-\d{2}-\d{2}T/);
+    assert.notEqual(normalized, invalidDate);
+  }
+});
+
+test('resolveRuntimeOrigins normalizes bare Vercel hostnames and blocks Host/X-Forwarded-Host spoofing', async () => {
+  assert.equal(isAllowedOrigin('https://growthpilotagency-ten.vercel.app'), true);
+  assert.equal(isAllowedOrigin('https://growthpilot-google-ads.agancy.workers.dev'), true);
+
+  const resolved = resolveRuntimeOrigins({
+    env: {
+      VERCEL_URL: 'preview-123.vercel.app',
+      VERCEL_BRANCH_URL: 'branch-main.vercel.app',
+      VERCEL_PROJECT_PRODUCTION_URL: 'growthpilot-prod.vercel.app',
+    },
+  });
+  assert.ok(resolved.allowedOrigins.includes('https://preview-123.vercel.app'));
+  assert.ok(resolved.allowedOrigins.includes('https://branch-main.vercel.app'));
+  assert.ok(resolved.allowedOrigins.includes('https://growthpilot-prod.vercel.app'));
+  assert.ok(resolved.allowedOrigins.includes('https://growthpilotagency-ten.vercel.app'));
+  assert.ok(resolved.allowedOrigins.includes('https://growthpilot-google-ads.agancy.workers.dev'));
+  assert.equal(resolved.outboundOrigin, 'https://growthpilot-prod.vercel.app');
+
+  const spoofedContact = createMockNodeResponse();
+  await contactHandler(
+    {
+      method: 'POST',
+      headers: {
+        origin: 'https://evil.example',
+        host: 'evil.example',
+        'x-forwarded-host': 'evil.example',
+        'x-forwarded-for': '198.51.100.30',
+      },
+      body: {},
+    } as never,
+    spoofedContact.res as never
+  );
+  assert.equal(spoofedContact.state.statusCode, 403);
+  assert.equal(spoofedContact.state.headers['access-control-allow-origin'], undefined);
+
+  const spoofedHealthOptions = createMockNodeResponse();
+  healthHandler(
+    {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://evil.example',
+        host: 'evil.example',
+        'x-forwarded-host': 'evil.example',
+      },
+    } as never,
+    spoofedHealthOptions.res as never
+  );
+  assert.equal(spoofedHealthOptions.state.statusCode, 403);
+  assert.equal(spoofedHealthOptions.state.headers['access-control-allow-origin'], undefined);
+});
+
+test('contactHandler returns 400 when @vercel/node lazy req.body getter throws SyntaxError on malformed JSON', async () => {
+  const mockRes = createMockNodeResponse();
+  const malformedReq = {
+    method: 'POST',
+    headers: {
+      origin: 'https://growthpilotagency-ten.vercel.app',
+      'x-forwarded-for': '198.51.100.31',
+    },
+  };
+  Object.defineProperty(malformedReq, 'body', {
+    get() {
+      throw new SyntaxError('Unexpected token } in JSON at position 10');
+    },
+  });
+
+  await contactHandler(malformedReq as never, mockRes.res as never);
+  assert.equal(mockRes.state.statusCode, 400);
+  const parsed = JSON.parse(mockRes.state.body) as { ok: boolean; message: string };
+  assert.equal(parsed.ok, false);
+  assert.equal(parsed.message, 'Invalid JSON request payload.');
+});
+
+test('workerHandler and contactHandler propagate EmailJS Gmail_API Invalid grant as HTTP 502 diagnostic', async () => {
+  const expectedMessage =
+    'We could not deliver your inquiry email automatically right now. Please use WhatsApp or your Email App below to send your brief directly.';
+  const expectedDiagnostic =
+    'EmailJS (service_1evejfv / template_a1gp7od): Gmail_API: Invalid grant. Please reconnect your Gmail account';
+
+  const validPayload = {
+    name: 'Alex Rivera',
+    businessName: 'Summit HVAC',
+    email: 'alex@summithvac.example',
+    serviceOfInterest: 'Google Ads & Performance Marketing',
+    projectGoals: 'Looking to scale residential HVAC enquiries cleanly.',
+    consent: true,
+    inquiryId: 'GP-TEST-502',
+    submittedAt: '2026-12-04T14:30:00.000Z',
+  };
+
+  const originalFetch = globalThis.fetch;
+  const savedEnv = {
+    EMAILJS_SERVICE_ID: process.env.EMAILJS_SERVICE_ID,
+    EMAILJS_TEMPLATE_ID: process.env.EMAILJS_TEMPLATE_ID,
+    EMAILJS_PUBLIC_KEY: process.env.EMAILJS_PUBLIC_KEY,
+    EMAILJS_PRIVATE_KEY: process.env.EMAILJS_PRIVATE_KEY,
+  };
+
+  globalThis.fetch = (async () =>
+    new Response('Gmail_API: Invalid grant. Please reconnect your Gmail account', {
+      status: 412,
+    })) as typeof fetch;
+
+  try {
+    const workerRes = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.100.40',
+        },
+        body: JSON.stringify(validPayload),
+      }),
+      {
+        EMAILJS_SERVICE_ID: 'service_1evejfv',
+        EMAILJS_TEMPLATE_ID: 'template_a1gp7od',
+        EMAILJS_PUBLIC_KEY: 'pub_test_synthetic',
+        EMAILJS_PRIVATE_KEY: 'priv_test_synthetic',
+      }
+    );
+    assert.equal(workerRes.status, 502);
+    const workerBody = (await workerRes.json()) as {
+      ok: boolean;
+      emailDispatched: boolean;
+      message: string;
+      emailError: string;
+    };
+    assert.equal(workerBody.ok, false);
+    assert.equal(workerBody.emailDispatched, false);
+    assert.equal(workerBody.message, expectedMessage);
+    assert.equal(workerBody.emailError, expectedDiagnostic);
+
+    process.env.EMAILJS_SERVICE_ID = 'service_1evejfv';
+    process.env.EMAILJS_TEMPLATE_ID = 'template_a1gp7od';
+    process.env.EMAILJS_PUBLIC_KEY = 'pub_test_synthetic';
+    process.env.EMAILJS_PRIVATE_KEY = 'priv_test_synthetic';
+
+    const vercelRes = createMockNodeResponse();
+    await contactHandler(
+      {
+        method: 'POST',
+        headers: {
+          origin: 'https://growthpilotagency-ten.vercel.app',
+          'x-forwarded-for': '198.51.100.41',
+        },
+        body: validPayload,
+      } as never,
+      vercelRes.res as never
+    );
+    assert.equal(vercelRes.state.statusCode, 502);
+    const vercelBody = JSON.parse(vercelRes.state.body) as {
+      ok: boolean;
+      emailDispatched: boolean;
+      message: string;
+      emailError: string;
+    };
+    assert.equal(vercelBody.ok, false);
+    assert.equal(vercelBody.emailDispatched, false);
+    assert.equal(vercelBody.message, expectedMessage);
+    assert.equal(vercelBody.emailError, expectedDiagnostic);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(savedEnv)) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
 });
 

@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import {
   validateContactForm,
   buildEmailJsTemplateParams,
+  normalizeClientInquiryId,
+  normalizeSubmittedAt,
 } from '../src/lib/validation.js';
 import {
   readEmailJsServerConfig,
@@ -13,6 +15,7 @@ import {
   createRateLimiter,
   extractClientIp,
   isAllowedOrigin,
+  resolveRuntimeOrigins,
 } from '../src/lib/apiSecurity.js';
 
 const contactRateLimiter = createRateLimiter();
@@ -48,8 +51,40 @@ async function parseRequestBody(
     };
   }
 
-  if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
-    const serialized = Buffer.byteLength(JSON.stringify(req.body), 'utf8');
+  let rawBody: unknown;
+  try {
+    rawBody = req.body;
+  } catch {
+    return { ok: false, status: 400, error: 'Invalid JSON request payload.' };
+  }
+
+  if (rawBody !== undefined) {
+    if (typeof rawBody === 'string') {
+      if (Buffer.byteLength(rawBody, 'utf8') > MAX_CONTACT_BODY_BYTES) {
+        return {
+          ok: false,
+          status: 413,
+          error: 'Request payload exceeds maximum allowed size (64 KB).',
+        };
+      }
+      const trimmed = rawBody.trim();
+      if (!trimmed) return { ok: true, body: {} };
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return { ok: false, status: 400, error: 'Request body must be a JSON object.' };
+        }
+        return { ok: true, body: parsed as Record<string, unknown> };
+      } catch {
+        return { ok: false, status: 400, error: 'Invalid JSON request payload.' };
+      }
+    }
+
+    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+      return { ok: false, status: 400, error: 'Request body must be a JSON object.' };
+    }
+
+    const serialized = Buffer.byteLength(JSON.stringify(rawBody), 'utf8');
     if (serialized > MAX_CONTACT_BODY_BYTES) {
       return {
         ok: false,
@@ -57,28 +92,7 @@ async function parseRequestBody(
         error: 'Request payload exceeds maximum allowed size (64 KB).',
       };
     }
-    return { ok: true, body: req.body as Record<string, unknown> };
-  }
-
-  if (typeof req.body === 'string') {
-    if (Buffer.byteLength(req.body, 'utf8') > MAX_CONTACT_BODY_BYTES) {
-      return {
-        ok: false,
-        status: 413,
-        error: 'Request payload exceeds maximum allowed size (64 KB).',
-      };
-    }
-    const trimmed = req.body.trim();
-    if (!trimmed) return { ok: true, body: {} };
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return { ok: false, status: 400, error: 'Request body must be a JSON object.' };
-      }
-      return { ok: true, body: parsed as Record<string, unknown> };
-    } catch {
-      return { ok: false, status: 400, error: 'Invalid JSON request payload.' };
-    }
+    return { ok: true, body: rawBody as Record<string, unknown> };
   }
 
   return new Promise((resolve) => {
@@ -135,7 +149,9 @@ export default async function handler(
 ) {
   const originHeader =
     typeof req.headers?.origin === 'string' ? req.headers.origin : undefined;
-  const configuredOrigins = [process.env.APP_URL, process.env.VITE_APP_URL];
+  const { allowedOrigins: configuredOrigins, outboundOrigin } = resolveRuntimeOrigins({
+    env: process.env,
+  });
   const corsHeaders = buildStrictCorsHeaders(
     originHeader,
     'POST, OPTIONS',
@@ -210,18 +226,8 @@ export default async function handler(
     return;
   }
 
-  const inquiryId =
-    typeof body.inquiryId === 'string' && body.inquiryId.startsWith('GP-')
-      ? body.inquiryId
-      : `GP-${Date.now().toString(36).toUpperCase()}-${Math.random()
-          .toString(36)
-          .substring(2, 6)
-          .toUpperCase()}`;
-
-  const submittedAt =
-    typeof body.submittedAt === 'string'
-      ? body.submittedAt
-      : new Date().toISOString();
+  const inquiryId = normalizeClientInquiryId(body.inquiryId);
+  const submittedAt = normalizeSubmittedAt(body.submittedAt);
 
   const emailConfig = readEmailJsServerConfig();
   const templateParams = buildEmailJsTemplateParams(
@@ -231,15 +237,10 @@ export default async function handler(
     emailConfig.recipientEmail
   );
 
-  const origin =
-    process.env.APP_URL ||
-    process.env.VITE_APP_URL ||
-    'https://growthpilot-google-ads.agancy.workers.dev';
-
   const dispatchResult = await dispatchEmailJsRest({
     config: emailConfig,
     templateParams,
-    origin,
+    origin: outboundOrigin,
   });
 
   const statusCode = dispatchResult.sent ? 201 : 502;

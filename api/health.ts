@@ -3,6 +3,7 @@ import { readEmailJsServerConfig } from '../src/lib/emailjsServer.js';
 import {
   buildStrictCorsHeaders,
   isAllowedOrigin,
+  resolveRuntimeOrigins,
 } from '../src/lib/apiSecurity.js';
 
 function applyHeaders(res: ServerResponse, headers: Record<string, string>) {
@@ -20,7 +21,9 @@ export default function handler(
 ) {
   const originHeader =
     typeof req.headers?.origin === 'string' ? req.headers.origin : undefined;
-  const configuredOrigins = [process.env.APP_URL, process.env.VITE_APP_URL];
+  const { allowedOrigins: configuredOrigins } = resolveRuntimeOrigins({
+    env: process.env,
+  });
   const corsHeaders = buildStrictCorsHeaders(
     originHeader,
     'GET, HEAD, OPTIONS',

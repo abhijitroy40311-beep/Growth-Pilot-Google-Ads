@@ -1,6 +1,8 @@
 import {
   validateContactForm,
   buildEmailJsTemplateParams,
+  normalizeClientInquiryId,
+  normalizeSubmittedAt,
 } from './src/lib/validation.js';
 import {
   readEmailJsServerConfig,
@@ -262,16 +264,8 @@ export default {
         );
       }
 
-      const inquiryId =
-        typeof body.inquiryId === 'string' && body.inquiryId.startsWith('GP-')
-          ? body.inquiryId
-          : `GP-${Date.now().toString(36).toUpperCase()}-${Math.random()
-              .toString(36)
-              .substring(2, 6)
-              .toUpperCase()}`;
-
-      const submittedAt =
-        typeof body.submittedAt === 'string' ? body.submittedAt : new Date().toISOString();
+      const inquiryId = normalizeClientInquiryId(body.inquiryId);
+      const submittedAt = normalizeSubmittedAt(body.submittedAt);
 
       const emailConfig = readEmailJsServerConfig(stringEnv);
       const templateParams = buildEmailJsTemplateParams(
