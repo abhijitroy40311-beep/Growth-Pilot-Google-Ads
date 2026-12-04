@@ -57,8 +57,8 @@ export const siteConfig: SiteConfig = {
   shortDescription:
     'Google Ads management, conversion-focused landing pages, and verified GA4 attribution built to help local service businesses generate qualified enquiries.',
   domain:
-    cleanEnv(metaEnv.VITE_APP_URL, 'https://growthpilotagency-ten.vercel.app') ||
-    'https://growthpilotagency-ten.vercel.app',
+    cleanEnv(metaEnv.VITE_APP_URL, 'https://growthpilot-google-ads.agancy.workers.dev') ||
+    'https://growthpilot-google-ads.agancy.workers.dev',
   assets: {
     emblemSvg: '/assets/aistudio/growthpilot-emblem_d5dbc453.svg',
     arrowSvg: '/assets/aistudio/growthpilot-arrow_46f22e63.svg',

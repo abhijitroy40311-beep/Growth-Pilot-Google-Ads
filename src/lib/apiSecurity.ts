@@ -3,8 +3,8 @@ export const DEFAULT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 8;
 
 const STATIC_ALLOWED_ORIGIN_SET = new Set<string>([
-  'https://growthpilotagency-ten.vercel.app',
-  'https://growthpilotagency-ten.vercel.app',
+  'https://growthpilot-google-ads.agancy.workers.dev',
+  'https://growthpilot-google-ads.agancy.workers.dev',
 ]);
 
 /**

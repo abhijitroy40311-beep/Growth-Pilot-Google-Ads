@@ -3,4 +3,4 @@ Allow: /
 Disallow: /thank-you
 Disallow: /api/
 
-Sitemap: https://growthpilotagency-ten.vercel.app/sitemap.xml
+Sitemap: https://growthpilot-google-ads.agancy.workers.dev/sitemap.xml

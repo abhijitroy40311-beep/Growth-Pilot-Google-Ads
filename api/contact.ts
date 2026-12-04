@@ -234,7 +234,7 @@ export default async function handler(
   const origin =
     process.env.APP_URL ||
     process.env.VITE_APP_URL ||
-    'https://growthpilotagency-ten.vercel.app';
+    'https://growthpilot-google-ads.agancy.workers.dev';
 
   const dispatchResult = await dispatchEmailJsRest({
     config: emailConfig,

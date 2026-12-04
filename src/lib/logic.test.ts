@@ -224,19 +224,19 @@ test('resolveThankYouReceipt blocks direct unsubmitted access and failed deliver
 });
 
 test('buildCanonicalUrl normalizes trailing slashes, query parameters, and hash fragments', () => {
-  const origin = 'https://growthpilotagency-ten.vercel.app';
-  assert.equal(buildCanonicalUrl('/', origin), 'https://growthpilotagency-ten.vercel.app/');
+  const origin = 'https://growthpilot-google-ads.agancy.workers.dev';
+  assert.equal(buildCanonicalUrl('/', origin), 'https://growthpilot-google-ads.agancy.workers.dev/');
   assert.equal(
     buildCanonicalUrl('/services/', origin),
-    'https://growthpilotagency-ten.vercel.app/services'
+    'https://growthpilot-google-ads.agancy.workers.dev/services'
   );
   assert.equal(
     buildCanonicalUrl('/projects?utm_source=google#top', origin),
-    'https://growthpilotagency-ten.vercel.app/projects'
+    'https://growthpilot-google-ads.agancy.workers.dev/projects'
   );
   assert.equal(
     buildCanonicalUrl('about/', `${origin}/`),
-    'https://growthpilotagency-ten.vercel.app/about'
+    'https://growthpilot-google-ads.agancy.workers.dev/about'
   );
 });
 
@@ -247,17 +247,17 @@ test('buildBreadcrumbSchema generates valid Schema.org BreadcrumbList with 1-ind
       { name: 'Services', path: '/services' },
       { name: 'Projects', path: '/projects/' },
     ],
-    'https://growthpilotagency-ten.vercel.app'
+    'https://growthpilot-google-ads.agancy.workers.dev'
   );
   assert.equal(schema['@type'], 'BreadcrumbList');
   const items = schema.itemListElement as Array<Record<string, unknown>>;
   assert.equal(items.length, 3);
   assert.equal(items[0].position, 1);
-  assert.equal(items[0].item, 'https://growthpilotagency-ten.vercel.app/');
+  assert.equal(items[0].item, 'https://growthpilot-google-ads.agancy.workers.dev/');
   assert.equal(items[2].position, 3);
   assert.equal(
     items[2].item,
-    'https://growthpilotagency-ten.vercel.app/projects'
+    'https://growthpilot-google-ads.agancy.workers.dev/projects'
   );
 });
 
@@ -301,7 +301,7 @@ test('dispatchEmailJsRest reports genuine success/failure without false 450ms ti
   const missingRes = await dispatchEmailJsRest({
     config: { serviceId: '', templateId: '', publicKey: '', privateKey: '', recipientEmail: '' },
     templateParams: params,
-    origin: 'https://growthpilotagency-ten.vercel.app',
+    origin: 'https://growthpilot-google-ads.agancy.workers.dev',
   });
   assert.equal(missingRes.sent, false);
   assert.ok(missingRes.err?.includes('incomplete'));
@@ -319,7 +319,7 @@ test('dispatchEmailJsRest reports genuine success/failure without false 450ms ti
       recipientEmail: 'abhijitroy40311@gmail.com',
     },
     templateParams: params,
-    origin: 'https://growthpilotagency-ten.vercel.app',
+    origin: 'https://growthpilot-google-ads.agancy.workers.dev',
     timeoutMs: 2000,
     fetchImpl: (async () => {
       await new Promise((r) => setTimeout(r, 500));
@@ -339,7 +339,7 @@ test('dispatchEmailJsRest reports genuine success/failure without false 450ms ti
       recipientEmail: 'abhijitroy40311@gmail.com',
     },
     templateParams: params,
-    origin: 'https://growthpilotagency-ten.vercel.app',
+    origin: 'https://growthpilot-google-ads.agancy.workers.dev',
     timeoutMs: 2000,
     fetchImpl: (async () => {
       await new Promise((r) => setTimeout(r, 500));
@@ -366,7 +366,7 @@ test('CANONICAL_ROUTE_META includes /faq, marks /thank-you noindex, and excludes
 
 test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, and delegates static assets', async () => {
   const healthRes = await workerHandler.fetch(
-    new Request('https://growthpilotagency-ten.vercel.app/api/health'),
+    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/health'),
     {
       EMAILJS_SERVICE_ID: 'service_test',
       EMAILJS_TEMPLATE_ID: 'template_test',
@@ -384,7 +384,7 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
   assert.equal(healthBody.emailjs.privateKeyConfigured, true);
 
   const badContactRes = await workerHandler.fetch(
-    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
+    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
@@ -394,7 +394,7 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
   assert.equal(badContactRes.status, 400);
 
   const missingEnvRes = await workerHandler.fetch(
-    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
+    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -419,30 +419,30 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
   assert.ok(missingEnvJson.emailError.includes('EMAILJS_SERVICE_ID'));
 
   const redirectRes = await workerHandler.fetch(
-    new Request('https://growthpilotagency-ten.vercel.app/work/'),
+    new Request('https://growthpilot-google-ads.agancy.workers.dev/work/'),
     {}
   );
   assert.equal(redirectRes.status, 301);
   assert.equal(
     redirectRes.headers.get('location'),
-    'https://growthpilotagency-ten.vercel.app/projects'
+    'https://growthpilot-google-ads.agancy.workers.dev/projects'
   );
 
   for (const oldPath of ['/dental-implant-marketing', '/dental-implant-marketing/']) {
     const dentalRedirectRes = await workerHandler.fetch(
-      new Request(`https://growthpilotagency-ten.vercel.app${oldPath}`),
+      new Request(`https://growthpilot-google-ads.agancy.workers.dev${oldPath}`),
       {}
     );
     assert.equal(dentalRedirectRes.status, 301);
     assert.equal(
       dentalRedirectRes.headers.get('location'),
-      'https://growthpilotagency-ten.vercel.app/services'
+      'https://growthpilot-google-ads.agancy.workers.dev/services'
     );
   }
 
   let assetsCalled = false;
   const assetRes = await workerHandler.fetch(
-    new Request('https://growthpilotagency-ten.vercel.app/services'),
+    new Request('https://growthpilot-google-ads.agancy.workers.dev/services'),
     {
       ASSETS: {
         async fetch() {
@@ -457,14 +457,14 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
 });
 
 test('apiSecurity restricts CORS to approved origins and bounds sliding-window rate limiter', () => {
-  assert.equal(isAllowedOrigin('https://growthpilotagency-ten.vercel.app'), true);
-  assert.equal(isAllowedOrigin('https://growthpilotagency-ten.vercel.app'), true);
+  assert.equal(isAllowedOrigin('https://growthpilot-google-ads.agancy.workers.dev'), true);
+  assert.equal(isAllowedOrigin('https://growthpilot-google-ads.agancy.workers.dev'), true);
   assert.equal(isAllowedOrigin('http://localhost:3000'), true);
   assert.equal(isAllowedOrigin('https://evil.example'), false);
   assert.equal(isAllowedOrigin(undefined), false);
 
-  const goodCors = buildStrictCorsHeaders('https://growthpilotagency-ten.vercel.app', 'POST, OPTIONS');
-  assert.equal(goodCors['Access-Control-Allow-Origin'], 'https://growthpilotagency-ten.vercel.app');
+  const goodCors = buildStrictCorsHeaders('https://growthpilot-google-ads.agancy.workers.dev', 'POST, OPTIONS');
+  assert.equal(goodCors['Access-Control-Allow-Origin'], 'https://growthpilot-google-ads.agancy.workers.dev');
   assert.equal(goodCors.Vary, 'Origin');
 
   const badCors = buildStrictCorsHeaders('https://evil.example', 'POST, OPTIONS');
@@ -481,7 +481,7 @@ test('apiSecurity restricts CORS to approved origins and bounds sliding-window r
 
 test('workerHandler enforces strict CORS, distributed rate limit binding, and 64KB payload limits', async () => {
   const corsReject = await workerHandler.fetch(
-    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
+    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
       method: 'POST',
       headers: {
         Origin: 'https://untrusted.example',
@@ -496,10 +496,10 @@ test('workerHandler enforces strict CORS, distributed rate limit binding, and 64
   assert.equal(corsReject.headers.get('Access-Control-Allow-Origin'), null);
 
   const edgeThrottled = await workerHandler.fetch(
-    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
+    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
       method: 'POST',
       headers: {
-        Origin: 'https://growthpilotagency-ten.vercel.app',
+        Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
         'Content-Type': 'application/json',
         'CF-Connecting-IP': '198.51.100.11',
       },
@@ -517,10 +517,10 @@ test('workerHandler enforces strict CORS, distributed rate limit binding, and 64
   assert.equal(edgeThrottled.headers.get('Retry-After'), '60');
 
   const oversized = await workerHandler.fetch(
-    new Request('https://growthpilotagency-ten.vercel.app/api/contact', {
+    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
       method: 'POST',
       headers: {
-        Origin: 'https://growthpilotagency-ten.vercel.app',
+        Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
         'Content-Type': 'application/json',
         'CF-Connecting-IP': '198.51.100.12',
       },
@@ -559,13 +559,13 @@ test('Vercel contactHandler & healthHandler enforce CORS, 413 size limit, and 42
 
   const healthMock = createRes();
   healthHandler(
-    { method: 'GET', headers: { origin: 'https://growthpilotagency-ten.vercel.app' } } as never,
+    { method: 'GET', headers: { origin: 'https://growthpilot-google-ads.agancy.workers.dev' } } as never,
     healthMock.res as never
   );
   assert.equal(healthMock.state.statusCode, 200);
   assert.equal(
     healthMock.state.headers['access-control-allow-origin'],
-    'https://growthpilotagency-ten.vercel.app'
+    'https://growthpilot-google-ads.agancy.workers.dev'
   );
 
   const badCors = createRes();
@@ -585,7 +585,7 @@ test('Vercel contactHandler & healthHandler enforce CORS, 413 size limit, and 42
     {
       method: 'POST',
       headers: {
-        origin: 'https://growthpilotagency-ten.vercel.app',
+        origin: 'https://growthpilot-google-ads.agancy.workers.dev',
         'x-forwarded-for': '198.51.100.21',
       },
       body: { projectGoals: 'y'.repeat(70_000) },
@@ -600,7 +600,7 @@ test('Vercel contactHandler & healthHandler enforce CORS, 413 size limit, and 42
       {
         method: 'POST',
         headers: {
-          origin: 'https://growthpilotagency-ten.vercel.app',
+          origin: 'https://growthpilot-google-ads.agancy.workers.dev',
           'x-forwarded-for': '198.51.100.22',
         },
         body: {},
@@ -614,7 +614,7 @@ test('Vercel contactHandler & healthHandler enforce CORS, 413 size limit, and 42
     {
       method: 'POST',
       headers: {
-        origin: 'https://growthpilotagency-ten.vercel.app',
+        origin: 'https://growthpilot-google-ads.agancy.workers.dev',
         'x-forwarded-for': '198.51.100.22',
       },
       body: {},

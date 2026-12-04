@@ -9,7 +9,7 @@ export interface RouteMetaEntry {
   };
 }
 
-export const SITE_CANONICAL_DOMAIN = 'https://growthpilotagency-ten.vercel.app';
+export const SITE_CANONICAL_DOMAIN = 'https://growthpilot-google-ads.agancy.workers.dev';
 
 export const CANONICAL_ROUTE_META: RouteMetaEntry[] = [
   {
