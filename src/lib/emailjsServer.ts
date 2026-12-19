@@ -40,7 +40,7 @@ export function readEmailJsServerConfig(
     recipientEmail: (
       sourceEnv.CONTACT_EMAIL ||
       sourceEnv.VITE_CONTACT_EMAIL ||
-      'abhijitroy40311@gmail.com'
+      'biswanathroy39308@gmail.com'
     ).trim(),
   };
 }

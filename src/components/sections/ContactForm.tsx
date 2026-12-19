@@ -230,7 +230,7 @@ export const ContactForm: React.FC = () => {
     submittingRef.current = true;
     setSubmitting(true);
     const { serviceId, templateId, publicKey } = siteConfig.emailjs;
-    const recipientEmail = siteConfig.contact.email || 'abhijitroy40311@gmail.com';
+    const recipientEmail = siteConfig.contact.email || 'biswanathroy39308@gmail.com';
     const clientInquiryId = `GP-${Date.now().toString(36).toUpperCase()}-${Math.random()
       .toString(36)
       .substring(2, 6)
