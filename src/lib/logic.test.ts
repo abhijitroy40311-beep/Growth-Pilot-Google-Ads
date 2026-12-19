@@ -38,7 +38,7 @@ test('siteConfig exposes connected API endpoints without private keys', () => {
   assert.equal('privateKey' in siteConfig.emailjs, false);
   assert.equal(siteConfig.contact.inquiryEndpoint, '/api/contact');
   assert.equal(siteConfig.contact.healthEndpoint, '/api/health');
-  assert.equal(siteConfig.contact.email, 'abhijitroy40311@gmail.com');
+  assert.equal(siteConfig.contact.email, 'growthpilot.agency.global@gmail.com');
 });
 
 test('validateContactForm rejects empty submission with accessible error messages', () => {
@@ -320,7 +320,7 @@ test('dispatchEmailJsRest reports genuine success/failure without false 450ms ti
       templateId: 'template_test',
       publicKey: 'pub_test',
       privateKey: '',
-      recipientEmail: 'abhijitroy40311@gmail.com',
+      recipientEmail: 'growthpilot.agency.global@gmail.com',
     },
     templateParams: params,
     origin: 'https://growthpilot-google-ads.agancy.workers.dev',
@@ -340,7 +340,7 @@ test('dispatchEmailJsRest reports genuine success/failure without false 450ms ti
       templateId: 'template_test',
       publicKey: 'pub_test',
       privateKey: 'priv_test',
-      recipientEmail: 'abhijitroy40311@gmail.com',
+      recipientEmail: 'growthpilot.agency.global@gmail.com',
     },
     templateParams: params,
     origin: 'https://growthpilot-google-ads.agancy.workers.dev',

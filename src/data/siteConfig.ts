@@ -76,7 +76,7 @@ export const siteConfig: SiteConfig = {
   },
   contact: {
     // Verified channels configured via .env
-    email: cleanEnv(metaEnv.VITE_CONTACT_EMAIL, 'abhijitroy40311@gmail.com'),
+    email: cleanEnv(metaEnv.VITE_CONTACT_EMAIL, 'growthpilot.agency.global@gmail.com'),
     phone: cleanEnv(metaEnv.VITE_CONTACT_PHONE, '+91 8777202487'),
     whatsapp:
       cleanEnv(metaEnv.VITE_WHATSAPP_NUMBER) ||

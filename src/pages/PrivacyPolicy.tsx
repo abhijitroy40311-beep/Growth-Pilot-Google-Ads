@@ -129,10 +129,10 @@ export const PrivacyPolicy: React.FC = () => {
               <p>
                 <span className="font-semibold text-[#F4F5F7]">Privacy email:</span>{' '}
                 <a
-                  href="mailto:abhijitroy40311@gmail.com"
+                  href="mailto:growthpilot.agency.global@gmail.com"
                   className="text-[#18C4A8] underline underline-offset-4 hover:text-[#F4F5F7] transition-colors"
                 >
-                  abhijitroy40311@gmail.com
+                  growthpilot.agency.global@gmail.com
                 </a>
               </p>
               <p>

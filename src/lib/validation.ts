@@ -193,7 +193,7 @@ export function buildEmailJsTemplateParams(
     user_email: sanitized.email,
     reply_to: sanitized.email,
     to_name: 'GrowthPilot Team',
-    to_email: recipientEmail || 'abhijitroy40311@gmail.com',
+    to_email: recipientEmail || 'growthpilot.agency.global@gmail.com',
     subject: subjectLine,
     title: subjectLine,
     business_name: sanitized.businessName,

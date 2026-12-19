@@ -230,7 +230,7 @@ export const ContactForm: React.FC = () => {
     submittingRef.current = true;
     setSubmitting(true);
     const { serviceId, templateId, publicKey } = siteConfig.emailjs;
-    const recipientEmail = siteConfig.contact.email || 'abhijitroy40311@gmail.com';
+    const recipientEmail = siteConfig.contact.email || 'growthpilot.agency.global@gmail.com';
     const clientInquiryId = `GP-${Date.now().toString(36).toUpperCase()}-${Math.random()
       .toString(36)
       .substring(2, 6)
@@ -275,7 +275,7 @@ export const ContactForm: React.FC = () => {
         if (response.status === 429) {
           recordDeliveryFailure(
             data.message ||
-              'Too many inquiries were sent from this connection. Please use WhatsApp or your Email App below to send your brief directly.',
+            'Too many inquiries were sent from this connection. Please use WhatsApp or your Email App below to send your brief directly.',
             'Rate limit exceeded (HTTP 429). Please use WhatsApp or your Email App below to send your brief directly.'
           );
           return;
@@ -289,7 +289,7 @@ export const ContactForm: React.FC = () => {
           }
           setServerError(
             data.message ||
-              'Unable to submit your inquiry right now. Please verify your details and try again.'
+            'Unable to submit your inquiry right now. Please verify your details and try again.'
           );
           window.requestAnimationFrame(() => {
             if (!focusFirstErrorField(nextErrors)) {
