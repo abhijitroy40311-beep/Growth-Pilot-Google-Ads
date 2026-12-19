@@ -4,7 +4,7 @@ export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 8;
 
 const STATIC_ALLOWED_ORIGIN_SET = new Set<string>([
   'https://growthpilot-google-ads.agancy.workers.dev',
-  'https://growthpilotagency-ten.vercel.app',
+  'https://growthpilot-google-ads.agancy.workers.dev',
 ]);
 
 export interface ResolveRuntimeOriginsOptions {
@@ -80,7 +80,7 @@ export function resolveRuntimeOrigins(
   const outboundOrigin =
     envCandidates[0] ||
     defaultCandidate ||
-    'https://growthpilotagency-ten.vercel.app';
+    'https://growthpilot-google-ads.agancy.workers.dev';
 
   return {
     allowedOrigins: Array.from(allowedSet),

@@ -702,7 +702,7 @@ test('normalizeClientInquiryId and normalizeSubmittedAt preserve valid values an
 });
 
 test('resolveRuntimeOrigins normalizes bare Vercel hostnames and blocks Host/X-Forwarded-Host spoofing', async () => {
-  assert.equal(isAllowedOrigin('https://growthpilotagency-ten.vercel.app'), true);
+  assert.equal(isAllowedOrigin('https://growthpilot-google-ads.agancy.workers.dev'), true);
   assert.equal(isAllowedOrigin('https://growthpilot-google-ads.agancy.workers.dev'), true);
 
   const resolved = resolveRuntimeOrigins({
@@ -715,7 +715,7 @@ test('resolveRuntimeOrigins normalizes bare Vercel hostnames and blocks Host/X-F
   assert.ok(resolved.allowedOrigins.includes('https://preview-123.vercel.app'));
   assert.ok(resolved.allowedOrigins.includes('https://branch-main.vercel.app'));
   assert.ok(resolved.allowedOrigins.includes('https://growthpilot-prod.vercel.app'));
-  assert.ok(resolved.allowedOrigins.includes('https://growthpilotagency-ten.vercel.app'));
+  assert.ok(resolved.allowedOrigins.includes('https://growthpilot-google-ads.agancy.workers.dev'));
   assert.ok(resolved.allowedOrigins.includes('https://growthpilot-google-ads.agancy.workers.dev'));
   assert.equal(resolved.outboundOrigin, 'https://growthpilot-prod.vercel.app');
 
@@ -757,7 +757,7 @@ test('contactHandler returns 400 when @vercel/node lazy req.body getter throws S
   const malformedReq = {
     method: 'POST',
     headers: {
-      origin: 'https://growthpilotagency-ten.vercel.app',
+      origin: 'https://growthpilot-google-ads.agancy.workers.dev',
       'x-forwarded-for': '198.51.100.31',
     },
   };
@@ -844,7 +844,7 @@ test('workerHandler and contactHandler propagate EmailJS Gmail_API Invalid grant
       {
         method: 'POST',
         headers: {
-          origin: 'https://growthpilotagency-ten.vercel.app',
+          origin: 'https://growthpilot-google-ads.agancy.workers.dev',
           'x-forwarded-for': '198.51.100.41',
         },
         body: validPayload,
