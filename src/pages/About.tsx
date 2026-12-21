@@ -250,7 +250,7 @@ export const About: React.FC = () => {
           <p className="mx-auto mt-4 max-w-xl text-base text-[#A6ADBB]">
             Share your service industry, target market, and website URL for a direct personal review.
           </p>
-          <div className="mt-8 flex justify-center">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
             <Magnet>
               <Link
                 to="/contact"
@@ -260,6 +260,18 @@ export const About: React.FC = () => {
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Magnet>
+            <Link
+              to="/services"
+              className="inline-flex min-h-[48px] items-center rounded-md border border-white/20 px-6 py-3 text-sm font-medium text-[#F4F5F7] transition-colors hover:border-white/45 hover:bg-white/[0.04]"
+            >
+              View Services
+            </Link>
+            <Link
+              to="/projects"
+              className="inline-flex min-h-[48px] items-center rounded-md border border-white/20 px-6 py-3 text-sm font-medium text-[#F4F5F7] transition-colors hover:border-white/45 hover:bg-white/[0.04]"
+            >
+              See Blueprints
+            </Link>
           </div>
         </div>
       </section>

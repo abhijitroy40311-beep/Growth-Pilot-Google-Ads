@@ -6,6 +6,7 @@ export interface ContactFormPayload {
   websiteUrl?: string;
   serviceOfInterest: string;
   projectBudget?: string;
+  subject?: string;
   projectGoals: string;
   consent: boolean;
   /** Honeypot spam trap — must remain empty */
@@ -32,7 +33,9 @@ export interface EmailJsTemplateParams extends Record<string, string> {
   to_name: string;
   to_email: string;
   subject: string;
+  visitor_subject: string;
   title: string;
+  source: string;
   // GrowthPilot specific template variables
   business_name: string;
   company: string;
@@ -48,7 +51,62 @@ export interface EmailJsTemplateParams extends Record<string, string> {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_REGEX = /^[0-9+\-() .\s]{6,25}$/;
-const CLIENT_INQUIRY_ID_REGEX = /^GP-[A-Za-z0-9-]{3,40}$/;
+export const CLIENT_INQUIRY_ID_REGEX = /^GP-[A-Za-z0-9-]{3,40}$/;
+
+const ACTIVE_XSS_PATTERNS: RegExp[] = [
+  /<\s*script\b/i,
+  /<\s*(iframe|object|embed)\b/i,
+  /<[^>]*\bon[a-z]+\s*=/i,
+  /javascript\s*:/i,
+  /vbscript\s*:/i,
+  /data\s*:\s*text\/html/i,
+];
+
+function containsActiveXssVector(value: string): boolean {
+  return ACTIVE_XSS_PATTERNS.some((pattern) => pattern.test(value));
+}
+
+function stripHtmlTagsIteratively(value: string): string {
+  let current = value;
+  for (let i = 0; i < 20; i++) {
+    const next = current.replace(/<\/?[a-zA-Z][^>]*>/g, '');
+    if (next === current) {
+      break;
+    }
+    current = next;
+  }
+  return current;
+}
+
+function sanitizeSingleLineText(raw: string): { value: string; unsafeXss: boolean } {
+  const collapsed = raw.replace(/[\r\n\x00-\x1F\x7F]+/g, ' ').trim();
+  const unsafeBefore = containsActiveXssVector(collapsed);
+  const stripped = stripHtmlTagsIteratively(collapsed)
+    .replace(/[\r\n\x00-\x1F\x7F]+/g, ' ')
+    .trim();
+  const unsafeAfter = containsActiveXssVector(stripped);
+  return {
+    value: stripped,
+    unsafeXss: unsafeBefore || unsafeAfter,
+  };
+}
+
+function sanitizeMultiLineText(raw: string): { value: string; unsafeXss: boolean } {
+  const normalized = raw
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .trim();
+  const unsafeBefore = containsActiveXssVector(normalized);
+  const stripped = stripHtmlTagsIteratively(normalized)
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .trim();
+  const unsafeAfter = containsActiveXssVector(stripped);
+  return {
+    value: stripped,
+    unsafeXss: unsafeBefore || unsafeAfter,
+  };
+}
 
 export function isStaticHostApiUnavailable(status: number, contentType: string): boolean {
   if (status === 404 || status === 405) return true;
@@ -87,67 +145,166 @@ export function isValidOptionalUrl(input: string): boolean {
   const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   try {
     const parsed = new URL(candidate);
-    return Boolean(parsed.hostname && parsed.hostname.includes('.'));
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      Boolean(parsed.hostname && parsed.hostname.includes('.'))
+    );
   } catch {
     return false;
   }
 }
 
-export function validateContactForm(payload: Partial<ContactFormPayload>): ValidationResult {
-  const sanitized: ContactFormPayload = {
-    name: (payload.name ?? '').trim(),
-    businessName: (payload.businessName ?? '').trim(),
-    email: (payload.email ?? '').trim(),
-    phone: (payload.phone ?? '').trim(),
-    websiteUrl: (payload.websiteUrl ?? '').trim(),
-    serviceOfInterest: (payload.serviceOfInterest ?? '').trim(),
-    projectBudget: (payload.projectBudget ?? '').trim(),
-    projectGoals: (payload.projectGoals ?? '').trim(),
-    consent: Boolean(payload.consent),
-    honeypot: (payload.honeypot ?? '').trim(),
-  };
+export function validateContactForm(
+  payload: Partial<ContactFormPayload> & { message?: unknown }
+): ValidationResult {
+  const rawObj: Record<string, unknown> =
+    payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>)
+      : {};
 
   const errors: ContactFormErrors = {};
+
+  const readSingleLineField = (
+    key: keyof ContactFormPayload,
+    label: string,
+    rawOverride?: unknown
+  ): string => {
+    const rawValue = rawOverride !== undefined ? rawOverride : rawObj[key];
+    if (rawValue === undefined || rawValue === null) {
+      return '';
+    }
+    if (typeof rawValue !== 'string') {
+      errors[key] = `Invalid ${label} value. Expected text.`;
+      return '';
+    }
+    const { value, unsafeXss } = sanitizeSingleLineText(rawValue);
+    if (unsafeXss) {
+      errors[key] = `${label} contains disallowed HTML or script content.`;
+    }
+    return value;
+  };
+
+  const honeypotRaw = rawObj.honeypot;
+  let honeypot = '';
+  if (honeypotRaw !== undefined && honeypotRaw !== null) {
+    if (typeof honeypotRaw !== 'string') {
+      errors.honeypot = 'Spam check triggered.';
+    } else {
+      honeypot = honeypotRaw.replace(/[\r\n\x00-\x1F\x7F]+/g, ' ').trim();
+    }
+  }
+
+  const name = readSingleLineField('name', 'Name');
+  const businessName = readSingleLineField('businessName', 'Business name');
+  const email = readSingleLineField('email', 'Email address');
+  const phone = readSingleLineField('phone', 'Phone number');
+  const websiteUrl = readSingleLineField('websiteUrl', 'Website URL');
+  const serviceOfInterest = readSingleLineField('serviceOfInterest', 'Service of interest');
+  const projectBudget = readSingleLineField('projectBudget', 'Project budget');
+  const subject = readSingleLineField('subject', 'Subject');
+
+  let projectGoals = '';
+  const rawGoals = rawObj.projectGoals;
+  const rawMessageAlias = rawObj.message;
+
+  const hasNonEmptyGoals =
+    typeof rawGoals === 'string' && rawGoals.trim().length > 0;
+  const goalsInput =
+    rawGoals !== undefined && rawGoals !== null && (typeof rawGoals !== 'string' || hasNonEmptyGoals)
+      ? rawGoals
+      : rawMessageAlias;
+
+  if (goalsInput !== undefined && goalsInput !== null) {
+    if (typeof goalsInput !== 'string') {
+      errors.projectGoals = 'Invalid Project goals value. Expected text.';
+    } else {
+      const { value, unsafeXss } = sanitizeMultiLineText(goalsInput);
+      if (unsafeXss) {
+        errors.projectGoals = 'Project goals contain disallowed HTML or script content.';
+      }
+      projectGoals = value;
+    }
+  }
+
+  const consent = rawObj.consent === true;
+
+  const sanitized: ContactFormPayload = {
+    name,
+    businessName,
+    email,
+    phone,
+    websiteUrl,
+    serviceOfInterest,
+    projectBudget,
+    subject,
+    projectGoals,
+    consent,
+    honeypot,
+  };
 
   if (sanitized.honeypot && sanitized.honeypot.length > 0) {
     errors.honeypot = 'Spam check triggered.';
   }
 
-  if (!sanitized.name || sanitized.name.length < 2) {
-    errors.name = 'Please enter your full name (at least 2 characters).';
-  } else if (sanitized.name.length > 100) {
-    errors.name = 'Name must be 100 characters or fewer.';
+  if (!errors.name) {
+    if (!sanitized.name || sanitized.name.length < 2) {
+      errors.name = 'Please enter your full name (at least 2 characters).';
+    } else if (sanitized.name.length > 100) {
+      errors.name = 'Name must be 100 characters or fewer.';
+    }
   }
 
-  if (!sanitized.businessName || sanitized.businessName.length < 2) {
-    errors.businessName = 'Please enter your business or organization name.';
-  } else if (sanitized.businessName.length > 120) {
-    errors.businessName = 'Business name must be 120 characters or fewer.';
+  if (!errors.businessName) {
+    if (!sanitized.businessName || sanitized.businessName.length < 2) {
+      errors.businessName = 'Please enter your business or organization name.';
+    } else if (sanitized.businessName.length > 120) {
+      errors.businessName = 'Business name must be 120 characters or fewer.';
+    }
   }
 
-  if (!sanitized.email) {
-    errors.email = 'Please enter a valid business email address.';
-  } else if (!EMAIL_REGEX.test(sanitized.email)) {
-    errors.email = 'Please check the format of your email address (e.g., name@company.com).';
+  if (!errors.email) {
+    if (!sanitized.email) {
+      errors.email = 'Please enter a valid business email address.';
+    } else if (sanitized.email.length > 254 || /\s/.test(sanitized.email)) {
+      errors.email = 'Please check the format of your email address (e.g., name@company.com).';
+    } else if (!EMAIL_REGEX.test(sanitized.email)) {
+      errors.email = 'Please check the format of your email address (e.g., name@company.com).';
+    }
   }
 
-  if (sanitized.phone && !PHONE_REGEX.test(sanitized.phone)) {
+  if (!errors.phone && sanitized.phone && !PHONE_REGEX.test(sanitized.phone)) {
     errors.phone = 'Please enter a valid phone number (6–25 digits, +, -, spaces allowed).';
   }
 
-  if (sanitized.websiteUrl && !isValidOptionalUrl(sanitized.websiteUrl)) {
-    errors.websiteUrl = 'Please enter a valid website URL (e.g., https://yourbusiness.com).';
+  if (!errors.websiteUrl && sanitized.websiteUrl) {
+    if (sanitized.websiteUrl.length > 500 || !isValidOptionalUrl(sanitized.websiteUrl)) {
+      errors.websiteUrl = 'Please enter a valid website URL (e.g., https://yourbusiness.com).';
+    }
   }
 
-  if (!sanitized.serviceOfInterest) {
-    errors.serviceOfInterest = 'Please select the primary service you are interested in.';
+  if (!errors.serviceOfInterest) {
+    if (!sanitized.serviceOfInterest) {
+      errors.serviceOfInterest = 'Please select the primary service you are interested in.';
+    } else if (sanitized.serviceOfInterest.length > 150) {
+      errors.serviceOfInterest = 'Service selection must be 150 characters or fewer.';
+    }
   }
 
-  if (!sanitized.projectGoals || sanitized.projectGoals.length < 15) {
-    errors.projectGoals =
-      'Please tell us a bit more about your goals (at least 15 characters).';
-  } else if (sanitized.projectGoals.length > 2500) {
-    errors.projectGoals = 'Project goals must be 2,500 characters or fewer.';
+  if (!errors.projectBudget && sanitized.projectBudget && sanitized.projectBudget.length > 100) {
+    errors.projectBudget = 'Project budget must be 100 characters or fewer.';
+  }
+
+  if (!errors.subject && sanitized.subject && sanitized.subject.length > 160) {
+    errors.subject = 'Subject must be 160 characters or fewer.';
+  }
+
+  if (!errors.projectGoals) {
+    if (!sanitized.projectGoals || sanitized.projectGoals.length < 15) {
+      errors.projectGoals =
+        'Please tell us a bit more about your goals (at least 15 characters).';
+    } else if (sanitized.projectGoals.length > 2500) {
+      errors.projectGoals = 'Project goals must be 2,500 characters or fewer.';
+    }
   }
 
   if (!sanitized.consent) {
@@ -167,8 +324,10 @@ export function buildEmailJsTemplateParams(
   submittedAt: string,
   recipientEmail: string = ''
 ): EmailJsTemplateParams {
+  const visitorSubject = (sanitized.subject || '').trim();
   const formattedMessage = [
     `Inquiry Reference: ${inquiryId}`,
+    'Source: GrowthPilot Website',
     `Name: ${sanitized.name}`,
     `Business Name: ${sanitized.businessName}`,
     `Email: ${sanitized.email}`,
@@ -176,13 +335,14 @@ export function buildEmailJsTemplateParams(
     `Website URL: ${sanitized.websiteUrl || 'Not provided'}`,
     `Service of Interest: ${sanitized.serviceOfInterest}`,
     `Project Budget: ${sanitized.projectBudget || 'Not specified'}`,
+    ...(visitorSubject ? [`Subject: ${visitorSubject}`] : []),
     `Submitted At: ${submittedAt}`,
     '',
     'Project Goals:',
     sanitized.projectGoals,
   ].join('\n');
 
-  const subjectLine = `New GrowthPilot Inquiry: ${sanitized.businessName} (${sanitized.serviceOfInterest})`;
+  const fixedSubject = 'New GrowthPilot Website Enquiry';
 
   return {
     name: sanitized.name,
@@ -194,8 +354,10 @@ export function buildEmailJsTemplateParams(
     reply_to: sanitized.email,
     to_name: 'GrowthPilot Team',
     to_email: recipientEmail || 'growthpilot.agency.global@gmail.com',
-    subject: subjectLine,
-    title: subjectLine,
+    subject: fixedSubject,
+    visitor_subject: visitorSubject,
+    title: fixedSubject,
+    source: 'GrowthPilot Website',
     business_name: sanitized.businessName,
     company: sanitized.businessName,
     phone: sanitized.phone || 'Not provided',
@@ -252,7 +414,7 @@ export interface SubmissionReceipt {
   submittedAt: string;
   emailDispatched: boolean;
   emailError?: string | null;
-  emailjsServiceId: string;
+  emailjsServiceId?: string;
   emailjsTemplateId?: string;
   message: string;
   summary: {

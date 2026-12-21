@@ -42,13 +42,13 @@ GrowthPilot is a full-stack Google Ads specialist and performance marketing cons
 | `/projects` | **Projects & Blueprints** — Filterable showcase of reference architectures and lead generation blueprints |
 | `/about` | **About GrowthPilot** — Agency methodology, performance principles, and accountable growth standards |
 | `/faq` | **FAQ** — Searchable answers covering Google Ads budgets, management timelines, landing pages, and tracking |
-| `/contact` | **Contact & Project Audit** — Validated project inquiry form with `/api/contact` + EmailJS integration and WhatsApp quick contact |
+| `/contact` | **Contact & Project Audit** — Validated project inquiry form with `/api/contact` + server-side EmailJS REST integration and WhatsApp quick contact |
 | `/thank-you` | **Thank-You & Conversion Receipt** — Protected post-submission confirmation page with unique `GP-*` inquiry reference and conversion tracking |
 | `/privacy-policy` | **Privacy Policy** — Data collection, GA4/cookie usage, and inquiry handling disclosures |
 | `/terms-and-conditions` | **Terms & Conditions** — Service engagement and website usage terms |
 
 **Legacy Redirects:**
-- `/dental-implant-marketing` → `301` permanent redirect to `/services` (configured in `vercel.json`).
+- `/dental-implant-marketing` → `301` permanent redirect to `/services` (handled in `worker.ts` via `wrangler.jsonc` `run_worker_first`, `server.ts`, and `vercel.json`).
 
 ---
 
@@ -64,50 +64,46 @@ GrowthPilot is a full-stack Google Ads specialist and performance marketing cons
   - `FAQPage` schema on `/faq`
   - Dynamic `BreadcrumbList` schema across internal pages
 - **Crawl & Sitemap Endpoints:**
-  - Served statically from `public/robots.txt` and `public/sitemap.xml` on Vercel production deployments, with dynamic fallback routes available in `server.ts` for standalone Node hosting.
+  - Served statically from `public/robots.txt` and `public/sitemap.xml` on Cloudflare Workers Assets and Vercel deployments, with dynamic fallback routes available in `server.ts` for standalone Node hosting.
 
 ---
 
 ## Tech Stack & Architecture
 
-- **Frontend:** React 19, TypeScript, Vite 6, React Router v7 (`BrowserRouter`), Tailwind CSS v4, Lucide Icons
-- **Backend / API (Dual-Runtime Support):**
-  - **Vercel Production (`api/health.ts`, `api/contact.ts`):** Zero-config serverless endpoints used in Vercel deployments.
+- **Frontend:** React 19, TypeScript, Vite, React Router v7 (`BrowserRouter`), Tailwind CSS v4, Lucide Icons
+- **Backend / API (Multi-Runtime Support):**
+  - **Cloudflare Workers Production (`worker.ts`, `wrangler.jsonc`):** Native Web Standards (`Request`/`Response`/`fetch`) Worker serving `/api/health`, `/api/contact`, `301` legacy redirects, Edge Rate Limiting (`CONTACT_RATE_LIMITER`), and static SPA assets (`ASSETS`).
   - **Local / Standalone Node (`server.ts`):** Express server with Brotli/Gzip compression, rate limiting, `/api/health`, `/api/contact`, and Vite middleware.
+  - **Serverless Fallback (`api/health.ts`, `api/contact.ts`):** Node serverless handlers sharing the same validation, security, and EmailJS dispatch core.
 - **Email & Lead Delivery:**
-  - Server-side lead dispatch via `/api/contact` using the **EmailJS REST API** (`https://api.emailjs.com/api/v1.0/email/send`) with private-key auth, plus optional client-side **EmailJS SDK (`@emailjs/browser`)** support.
+  - Single server-side lead dispatch mechanism via `POST /api/contact` using the **EmailJS REST API** (`https://api.emailjs.com/api/v1.0/email/send`) with server-side private-key auth (`EMAILJS_PRIVATE_KEY`).
   - Direct WhatsApp follow-up link generator (`https://wa.me/<countrycode><number>`) with pre-filled inquiry summary.
 
 ### Project Structure
-
 ```text
-├── api/                  # Vercel serverless functions (health.ts, contact.ts)
+├── api/                  # Serverless endpoints (health.ts, contact.ts)
 ├── public/               # Static assets, robots.txt, sitemap.xml
 ├── src/
-│   └── lib/              # Route SEO helpers (seo.ts) and unit tests (logic.test.ts)
+│   └── lib/              # Shared validation, EmailJS REST client, security, SEO, and tests
+├── worker.ts             # Cloudflare Worker entry point (API + redirects + static assets)
+├── wrangler.jsonc        # Cloudflare Workers configuration & rate-limit binding
 ├── server.ts             # Standalone Express + Vite development/production server
-├── vercel.json           # Vercel caching headers, redirects, and SPA rewrites
 └── .env.example          # Environment variable template
 ```
 
 ---
 
-## Environment Variables (`.env`)
+## Environment Variables & Secrets (`.env` / `.dev.vars`)
 
-Copy `.env.example` to `.env` in the project root and populate with your credentials. **Never commit `.env` or expose `EMAILJS_PRIVATE_KEY` with a `VITE_` prefix.**
+Copy `.env.example` to `.env` for local Node development (or `.dev.vars` for local `wrangler dev`). **Never commit `.env` or `.dev.vars`, and never expose `EMAILJS_PRIVATE_KEY` or server EmailJS credentials with a `VITE_` prefix.**
 
 ```env
 # Application Origin & API Endpoints
 PORT=3000
-APP_URL="https://YOUR_PRODUCTION_DOMAIN"
-VITE_APP_URL="https://YOUR_PRODUCTION_DOMAIN"
+APP_URL="https://growthpilot-google-ads.agancy.workers.dev"
+VITE_APP_URL="https://growthpilot-google-ads.agancy.workers.dev"
 VITE_INQUIRY_API_ENDPOINT="/api/contact"
 VITE_HEALTH_API_ENDPOINT="/api/health"
-
-# EmailJS — Client SDK (Public keys exposed to browser)
-VITE_EMAILJS_SERVICE_ID="YOUR_EMAILJS_SERVICE_ID"
-VITE_EMAILJS_TEMPLATE_ID="YOUR_EMAILJS_TEMPLATE_ID"
-VITE_EMAILJS_PUBLIC_KEY="YOUR_EMAILJS_PUBLIC_KEY"
 
 # EmailJS — Server API (/api/contact — keep EMAILJS_PRIVATE_KEY server-side only)
 EMAILJS_SERVICE_ID="YOUR_EMAILJS_SERVICE_ID"
@@ -115,17 +111,17 @@ EMAILJS_TEMPLATE_ID="YOUR_EMAILJS_TEMPLATE_ID"
 EMAILJS_PUBLIC_KEY="YOUR_EMAILJS_PUBLIC_KEY"
 EMAILJS_PRIVATE_KEY="YOUR_EMAILJS_PRIVATE_KEY"
 
-# Agency Contact & WhatsApp Routing
+# Agency Public Contact & WhatsApp Quick Contact Configuration
 # Use full international format without '+' for WhatsApp (e.g., 91XXXXXXXXXX) so wa.me works globally
-VITE_CONTACT_EMAIL="contact@YOUR_PRODUCTION_DOMAIN"
-VITE_CONTACT_PHONE="+91-XXXXXXXXXX"
-VITE_WHATSAPP_NUMBER="91XXXXXXXXXX"
+VITE_CONTACT_EMAIL="growthpilot.agency.global@gmail.com"
+VITE_CONTACT_PHONE="8777202487"
+VITE_WHATSAPP_NUMBER="8777202487"
 VITE_CONTACT_LOCATION="Kolkata, India"
 
 # Social Profiles
-VITE_SOCIAL_LINKEDIN="[https://www.linkedin.com/in/your-profile/](https://www.linkedin.com/in/your-profile/)"
-VITE_SOCIAL_INSTAGRAM="[https://www.instagram.com/the.growthpilot.agency/](https://www.instagram.com/the.growthpilot.agency/)"
-VITE_SOCIAL_FACEBOOK="[https://www.facebook.com/GrowthPilot.Global](https://www.facebook.com/GrowthPilot.Global)"
+VITE_SOCIAL_LINKEDIN="https://www.linkedin.com/in/your-profile/"
+VITE_SOCIAL_INSTAGRAM="https://www.instagram.com/your-handle/"
+VITE_SOCIAL_FACEBOOK=""
 
 # Optional Analytics & Conversion Tracking IDs
 VITE_GA4_MEASUREMENT_ID=""
@@ -151,10 +147,11 @@ npm install
 npm run dev
 ```
 
-### 3. Run Unit Tests & Type Check / Lint
+### 3. Run Unit Tests & Type Checks
 ```bash
-npx tsx --test src/lib/logic.test.ts
+npm test
 npm run lint
+npx tsc -p api/tsconfig.json --noEmit
 ```
 
 ### 4. Production Build
@@ -162,14 +159,22 @@ npm run lint
 npm run build
 ```
 
-### 5. Vercel Deployment (`vercel.json`)
-- Static assets under `/assets/*` are served with `Cache-Control: public, max-age=31536000, immutable`.
-- API requests under `/api/*` route directly to `api/health.ts` and `api/contact.ts`.
-- All SPA routes (`/services`, `/about`, `/projects`, `/contact`, `/faq`, `/privacy-policy`, `/terms-and-conditions`, `/thank-you`) rewrite cleanly to `/index.html` so direct URL access and refreshes never return `404`.
-- `/dental-implant-marketing` permanently redirects (`301`) to `/services`.
+### 5. Cloudflare Workers Deployment (`wrangler.jsonc`)
+1. Configure production Worker secrets via Wrangler:
+   ```bash
+   npx wrangler secret put EMAILJS_SERVICE_ID
+   npx wrangler secret put EMAILJS_TEMPLATE_ID
+   npx wrangler secret put EMAILJS_PUBLIC_KEY
+   npx wrangler secret put EMAILJS_PRIVATE_KEY
+   ```
+2. Pair the `CONTACT_RATE_LIMITER` binding in `wrangler.jsonc` with a Cloudflare WAF Rate Limiting rule on `POST /api/contact` for multi-minute edge protection.
+3. Build and deploy:
+   ```bash
+   npm run build
+   npx wrangler deploy
+   ```
 
 ---
 
 ## License
-
 Proprietary — All rights reserved by **GrowthPilot**. Unauthorized copying, redistribution, or commercial reuse of this codebase or brand assets is prohibited.

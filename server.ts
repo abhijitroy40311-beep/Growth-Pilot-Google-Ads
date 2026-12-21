@@ -19,7 +19,9 @@ import {
 } from './src/lib/emailjsServer.js';
 import {
   buildStrictCorsHeaders,
+  buildSubmissionDedupKeys,
   createRateLimiter,
+  createSubmissionDeduplicator,
   extractClientIp,
   isAllowedOrigin,
   resolveRuntimeOrigins,
@@ -39,6 +41,7 @@ export interface StoredInquiry extends ContactFormPayload {
 
 const inquiriesStore: StoredInquiry[] = [];
 const contactRateLimiter = createRateLimiter();
+const submissionDeduplicator = createSubmissionDeduplicator();
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -206,6 +209,7 @@ async function startServer() {
   app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
     const errObj = err as { type?: string; status?: number };
     if (errObj?.type === 'entity.too.large' || errObj?.status === 413) {
+      res.setHeader('Cache-Control', 'no-store');
       res.status(413).json({
         ok: false,
         message: 'Request payload exceeds maximum allowed size (64 KB).',
@@ -213,6 +217,7 @@ async function startServer() {
       return;
     }
     if (errObj?.type === 'entity.parse.failed' || errObj?.status === 400) {
+      res.setHeader('Cache-Control', 'no-store');
       res.status(400).json({
         ok: false,
         message: 'Invalid JSON request payload.',
@@ -233,6 +238,7 @@ async function startServer() {
     for (const [k, v] of Object.entries(corsHeaders)) {
       res.setHeader(k, v);
     }
+    res.setHeader('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') {
       if (originHeader && !isAllowedOrigin(originHeader, configuredOrigins)) {
         res.status(403).end();
@@ -241,7 +247,12 @@ async function startServer() {
       res.status(204).end();
       return;
     }
-    if (req.method === 'POST' && originHeader && !isAllowedOrigin(originHeader, configuredOrigins)) {
+    if (
+      req.method !== 'GET' &&
+      req.method !== 'HEAD' &&
+      originHeader &&
+      !isAllowedOrigin(originHeader, configuredOrigins)
+    ) {
       res.status(403).json({
         ok: false,
         message: 'Cross-origin request rejected.',
@@ -253,100 +264,197 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     const emailConfig = readEmailJsServerConfig();
+    const missing: string[] = [];
+    if (!emailConfig.serviceId) missing.push('EMAILJS_SERVICE_ID');
+    if (!emailConfig.templateId) missing.push('EMAILJS_TEMPLATE_ID');
+    if (!emailConfig.publicKey) missing.push('EMAILJS_PUBLIC_KEY');
 
-    res.json({
-      status: 'ok',
+    const configured = missing.length === 0;
+    const healthStatus = configured ? 200 : 503;
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(healthStatus).json({
+      status: configured ? 'ok' : 'degraded',
+      application: 'ok',
+      api: 'ok',
       service: 'GrowthPilot Backend API',
+      timestamp: new Date().toISOString(),
       emailjs: {
-        serviceId: emailConfig.serviceId,
-        templateId: emailConfig.templateId,
-        configured: Boolean(
-          emailConfig.serviceId && emailConfig.templateId && emailConfig.publicKey
-        ),
+        configured,
+        serviceIdConfigured: Boolean(emailConfig.serviceId),
+        templateIdConfigured: Boolean(emailConfig.templateId),
+        publicKeyConfigured: Boolean(emailConfig.publicKey),
         privateKeyConfigured: Boolean(emailConfig.privateKey),
+        missing,
       },
-      inquiriesCount: inquiriesStore.length,
     });
   });
 
-  app.post('/api/contact', async (req, res) => {
-    const clientIp = extractClientIp(
-      (name) => req.headers[name],
-      req.socket.remoteAddress
-    );
+  app.all('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(405).json({ ok: false, message: 'Method Not Allowed' });
+  });
 
-    const rateCheck = contactRateLimiter.check(clientIp);
-    if (!rateCheck.allowed) {
-      res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds));
-      res.status(429).json({
+  app.post('/api/contact', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      const clientIp = extractClientIp(
+        (name) => req.headers[name],
+        req.socket.remoteAddress
+      );
+
+      const rateCheck = contactRateLimiter.check(clientIp);
+      if (!rateCheck.allowed) {
+        res.setHeader('Retry-After', String(rateCheck.retryAfterSeconds));
+        res.status(429).json({
+          ok: false,
+          message:
+            'Too many enquiries submitted recently from this connection. Please wait a few minutes and try again.',
+        });
+        return;
+      }
+
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        res.status(400).json({
+          ok: false,
+          message: 'Request body must be a JSON object.',
+        });
+        return;
+      }
+
+      const body = req.body as Record<string, unknown>;
+      const validation = validateContactForm(body);
+      if (!validation.valid) {
+        res.status(400).json({
+          ok: false,
+          message: 'Please correct the highlighted fields and try again.',
+          errors: validation.errors,
+        });
+        return;
+      }
+
+      const dedupKeys = buildSubmissionDedupKeys({
+        rawInquiryId: body.inquiryId,
+        clientIp,
+        email: validation.sanitized.email,
+        serviceOfInterest: validation.sanitized.serviceOfInterest,
+        projectGoals: validation.sanitized.projectGoals,
+      });
+
+      if (!submissionDeduplicator.tryAcquire(dedupKeys)) {
+        res.status(409).json({
+          ok: false,
+          message:
+            'A matching inquiry was already submitted or is currently being processed. Please wait a moment before trying again.',
+        });
+        return;
+      }
+
+      let committed = false;
+      try {
+        const inquiryId = normalizeClientInquiryId(body.inquiryId);
+        const submittedAt = normalizeSubmittedAt(body.submittedAt);
+
+        const emailConfig = readEmailJsServerConfig();
+        const templateParams = buildEmailJsTemplateParams(
+          validation.sanitized,
+          inquiryId,
+          submittedAt,
+          emailConfig.recipientEmail
+        );
+
+        const { outboundOrigin: origin } = resolveRuntimeOrigins({
+          env: process.env,
+          defaultOrigin: `http://localhost:${PORT}`,
+        });
+
+        const dispatchResult = await dispatchEmailJsRest({
+          config: emailConfig,
+          templateParams,
+          origin,
+        });
+
+        const record: StoredInquiry = {
+          ...validation.sanitized,
+          id: inquiryId,
+          submittedAt,
+          emailDispatched: dispatchResult.sent,
+          emailError: dispatchResult.err,
+        };
+
+        inquiriesStore.unshift(record);
+        if (inquiriesStore.length > 500) {
+          inquiriesStore.length = 500;
+        }
+
+        const summary = {
+          name: record.name,
+          businessName: record.businessName,
+          email: record.email,
+          serviceOfInterest: record.serviceOfInterest,
+        };
+
+        if (dispatchResult.sent) {
+          submissionDeduplicator.commitSuccess(dedupKeys);
+          committed = true;
+          res.status(201).json({
+            ok: true,
+            inquiryId: record.id,
+            submittedAt: record.submittedAt,
+            emailDispatched: true,
+            emailError: null,
+            message:
+              "Your project inquiry has been received successfully. Thank you for contacting GrowthPilot. We'll review your requirements and get back to you within 1–2 business days.",
+            summary,
+          });
+          return;
+        }
+
+        if (dispatchResult.statusCode === 429) {
+          res.setHeader('Retry-After', String(dispatchResult.retryAfterSeconds ?? 5));
+          res.status(429).json({
+            ok: false,
+            inquiryId: record.id,
+            submittedAt: record.submittedAt,
+            emailDispatched: false,
+            emailError: dispatchResult.err,
+            message:
+              'Our email service is temporarily busy. Please wait a few seconds and try again, or use WhatsApp or your Email App below to send your brief directly.',
+            summary,
+          });
+          return;
+        }
+
+        res.status(502).json({
+          ok: false,
+          inquiryId: record.id,
+          submittedAt: record.submittedAt,
+          emailDispatched: false,
+          emailError: dispatchResult.err,
+          message:
+            'We could not deliver your inquiry email automatically right now. Please use WhatsApp or your Email App below to send your brief directly.',
+          summary,
+        });
+      } finally {
+        if (!committed) {
+          submissionDeduplicator.release(dedupKeys);
+        }
+      }
+    } catch {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(500).json({
         ok: false,
         message:
-          'Too many enquiries submitted recently from this connection. Please wait a few minutes and try again.',
+          'An unexpected server error occurred while processing your inquiry. Please try again or use WhatsApp below.',
       });
-      return;
     }
+  });
 
-    const validation = validateContactForm(req.body || {});
-    if (!validation.valid) {
-      res.status(400).json({
-        ok: false,
-        message: 'Please correct the highlighted fields and try again.',
-        errors: validation.errors,
-      });
-      return;
-    }
-
-    const inquiryId = normalizeClientInquiryId(req.body?.inquiryId);
-    const submittedAt = normalizeSubmittedAt(req.body?.submittedAt);
-
-    const emailConfig = readEmailJsServerConfig();
-    const templateParams = buildEmailJsTemplateParams(
-      validation.sanitized,
-      inquiryId,
-      submittedAt,
-      emailConfig.recipientEmail
-    );
-
-    const { outboundOrigin: origin } = resolveRuntimeOrigins({
-      env: process.env,
-      defaultOrigin: `http://localhost:${PORT}`,
-    });
-
-    const dispatchResult = await dispatchEmailJsRest({
-      config: emailConfig,
-      templateParams,
-      origin,
-    });
-
-    const record: StoredInquiry = {
-      ...validation.sanitized,
-      id: inquiryId,
-      submittedAt,
-      emailDispatched: dispatchResult.sent,
-      emailError: dispatchResult.err,
-    };
-
-    inquiriesStore.unshift(record);
-
-    const statusCode = dispatchResult.sent ? 201 : 502;
-
-    res.status(statusCode).json({
-      ok: dispatchResult.sent,
-      inquiryId: record.id,
-      submittedAt: record.submittedAt,
-      emailjsServiceId: emailConfig.serviceId,
-      emailjsTemplateId: emailConfig.templateId,
-      emailDispatched: dispatchResult.sent,
-      emailError: dispatchResult.err,
-      message: dispatchResult.sent
-        ? "Your project inquiry has been received successfully. Thank you for contacting GrowthPilot. We'll review your requirements and get back to you within 1–2 business days."
-        : 'We could not deliver your inquiry email automatically right now. Please use WhatsApp or your Email App below to send your brief directly.',
-      summary: {
-        name: record.name,
-        businessName: record.businessName,
-        email: record.email,
-        serviceOfInterest: record.serviceOfInterest,
-      },
+  app.all('/api/contact', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(405).json({
+      ok: false,
+      message: 'Method Not Allowed. Use POST /api/contact.',
     });
   });
 

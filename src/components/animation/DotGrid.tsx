@@ -17,13 +17,6 @@ interface DotPoint {
   glow: number;
 }
 
-function getDesktopFinePointer(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-}
-
 /**
  * Contained Canvas 2D dot matrix adapted from React Bits for MeasurementSection.
  * Uses existing project ink (#F4F5F7) and signal (#18C4A8) tokens only, runs on
@@ -40,7 +33,9 @@ export const DotGrid: React.FC<DotGridProps> = ({
   className = '',
 }) => {
   const reducedMotion = useReducedMotion();
-  const [isDesktopPointer, setIsDesktopPointer] = useState<boolean>(getDesktopFinePointer);
+  // Initialize false so SSR prerender and initial client hydration match identically;
+  // useEffect upgrades desktop fine-pointer devices to the interactive canvas right after mount.
+  const [isDesktopPointer, setIsDesktopPointer] = useState<boolean>(false);
   const [canvasUnavailable, setCanvasUnavailable] = useState<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);

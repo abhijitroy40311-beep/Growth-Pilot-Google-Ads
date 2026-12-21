@@ -16,42 +16,42 @@ export const CANONICAL_ROUTE_META: RouteMetaEntry[] = [
     path: '/',
     title: 'Google Ads Specialist for Service Businesses | GrowthPilot',
     description:
-      'Google Ads specialist helping HVAC, solar, dental, epoxy flooring, roofing, and plumbing businesses across the US, UK, Australia, Canada, and Ireland generate qualified enquiries.',
+      'Google Ads specialist helping HVAC, solar, dental, roofing, and plumbing businesses across the US, UK, AU, CA, IE, NZ, and India get qualified enquiries.',
     sitemap: { changefreq: 'weekly', priority: '1.0' },
   },
   {
     path: '/services',
-    title: 'Google Ads Management, PPC, Website Design & CRO Services | GrowthPilot',
+    title: 'Google Ads Management & PPC Services | GrowthPilot',
     description:
-      'Explore GrowthPilot’s Google Ads management services, PPC campaign optimization, lead-generation website design, landing page CRO, and GA4 conversion tracking.',
+      'Google Ads management, PPC optimization, conversion-focused landing pages, and GA4/GTM tracking built for service businesses targeting qualified leads.',
     sitemap: { changefreq: 'weekly', priority: '0.95' },
   },
   {
     path: '/about',
-    title: 'About GrowthPilot | Google Ads Specialist & Digital Growth Consultant',
+    title: 'About Abhijit Roy | Google Ads Specialist | GrowthPilot',
     description:
-      'Learn how GrowthPilot combines Google Ads management, conversion-focused website development, CRO, and GA4 measurement to help businesses generate qualified inquiries.',
+      'Meet Abhijit Roy, an independent Google Ads specialist delivering transparent paid search, landing page CRO, and GA4 tracking without agency handoffs.',
     sitemap: { changefreq: 'monthly', priority: '0.85' },
   },
   {
     path: '/projects',
-    title: 'Lead Generation Website Design & PPC Funnel Blueprints | GrowthPilot',
+    title: 'Google Ads & Landing Page Funnel Blueprints | GrowthPilot',
     description:
-      'Inspect GrowthPilot’s demonstration architectures for lead generation website design, Google Ads search campaigns, landing page CRO, and GA4 tracking.',
+      'Explore clearly labeled demonstration architectures for Google Ads campaigns, lead-generation landing pages, CRO, and GA4 conversion tracking blueprints.',
     sitemap: { changefreq: 'weekly', priority: '0.85' },
   },
   {
     path: '/contact',
     title: 'Contact Abhijit Roy | Google Ads Specialist | GrowthPilot',
     description:
-      'Contact Abhijit Roy at GrowthPilot to discuss Google Ads campaign management, landing page optimization, or GA4 and Google Tag Manager conversion tracking for your service business.',
+      'Request a direct Google Ads, landing page, and GA4/GTM tracking review from Abhijit Roy. Serving service businesses across 7 markets with 1–2 day reply.',
     sitemap: { changefreq: 'monthly', priority: '0.9' },
   },
   {
     path: '/faq',
-    title: 'Google Ads Management, Website Design & CRO FAQs | GrowthPilot',
+    title: 'Google Ads Management & Tracking FAQs | GrowthPilot',
     description:
-      'Find straightforward answers about GrowthPilot’s Google Ads management services, lead-generation website development, GA4 conversion tracking, and project workflow.',
+      'Clear answers on GrowthPilot Google Ads management, pricing approach, campaign ownership, landing pages, timelines, and GA4/GTM conversion tracking.',
     sitemap: { changefreq: 'monthly', priority: '0.75' },
   },
   {

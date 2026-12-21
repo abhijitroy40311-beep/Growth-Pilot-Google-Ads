@@ -1,4 +1,23 @@
 import { siteConfig } from '../data/siteConfig';
+import { servicesData } from '../data/services';
+import { faqsData } from '../data/faqs';
+
+export const AREA_SERVED_COUNTRIES = [
+  'United States',
+  'United Kingdom',
+  'Australia',
+  'Canada',
+  'Ireland',
+  'New Zealand',
+  'India',
+] as const;
+
+function buildAreaServedSchema() {
+  return AREA_SERVED_COUNTRIES.map((name) => ({
+    '@type': 'Country',
+    name,
+  }));
+}
 
 /**
  * Normalizes a route path into a clean canonical URL without trailing slashes
@@ -58,7 +77,7 @@ export function buildOrganizationAndWebSiteSchema(
           'Independent Google Ads management, PPC campaign optimization, conversion-focused landing pages, and GA4/GTM conversion tracking for international service businesses.',
         url: `${baseUrl}/`,
         logo: `${baseUrl}${siteConfig.assets.fullOriginalPng}`,
-        image: `${baseUrl}${siteConfig.assets.fullOriginalPng}`,
+        image: `${baseUrl}${siteConfig.assets.ogImagePng}`,
         ...(siteConfig.contact.email ? { email: `mailto:${siteConfig.contact.email}` } : {}),
         ...(siteConfig.contact.phone ? { telephone: siteConfig.contact.phone } : {}),
         founder: {
@@ -70,14 +89,7 @@ export function buildOrganizationAndWebSiteSchema(
           addressRegion: 'West Bengal',
           addressCountry: 'IN',
         },
-        areaServed: [
-          { '@type': 'Country', name: 'United States' },
-          { '@type': 'Country', name: 'United Kingdom' },
-          { '@type': 'Country', name: 'Australia' },
-          { '@type': 'Country', name: 'Canada' },
-          { '@type': 'Country', name: 'Ireland' },
-          { '@type': 'Country', name: 'New Zealand' },
-        ],
+        areaServed: buildAreaServedSchema(),
         ...(sameAs.length > 0 ? { sameAs } : {}),
         knowsAbout: [
           'Google Ads Management for Service Businesses',
@@ -122,4 +134,104 @@ export function buildOrganizationAndWebSiteSchema(
       },
     ],
   };
+}
+
+export function buildServicesStructuredData(
+  origin: string = siteConfig.domain
+): Record<string, unknown>[] {
+  return [
+    buildBreadcrumbSchema(
+      [
+        { name: 'Home', path: '/' },
+        { name: 'Services', path: '/services' },
+      ],
+      origin
+    ),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'GrowthPilot Google Ads Management & Digital Growth Services',
+      itemListElement: servicesData.map((s, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        item: {
+          '@type': 'Service',
+          name: s.title,
+          description: s.fullDescription,
+          provider: {
+            '@type': 'Organization',
+            name: siteConfig.brandName,
+            url: buildCanonicalUrl('/', origin),
+          },
+          areaServed: buildAreaServedSchema(),
+        },
+      })),
+    },
+  ];
+}
+
+export function buildFaqStructuredData(
+  origin: string = siteConfig.domain
+): Record<string, unknown>[] {
+  return [
+    buildBreadcrumbSchema(
+      [
+        { name: 'Home', path: '/' },
+        { name: 'FAQs', path: '/faq' },
+      ],
+      origin
+    ),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqsData.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    },
+  ];
+}
+
+export function buildRouteStructuredData(
+  path: string,
+  origin: string = siteConfig.domain
+): Record<string, unknown> | Record<string, unknown>[] | null {
+  switch (path) {
+    case '/':
+      return buildOrganizationAndWebSiteSchema(origin);
+    case '/services':
+      return buildServicesStructuredData(origin);
+    case '/about':
+      return buildBreadcrumbSchema(
+        [
+          { name: 'Home', path: '/' },
+          { name: 'About', path: '/about' },
+        ],
+        origin
+      );
+    case '/projects':
+      return buildBreadcrumbSchema(
+        [
+          { name: 'Home', path: '/' },
+          { name: 'Projects', path: '/projects' },
+        ],
+        origin
+      );
+    case '/contact':
+      return buildBreadcrumbSchema(
+        [
+          { name: 'Home', path: '/' },
+          { name: 'Contact', path: '/contact' },
+        ],
+        origin
+      );
+    case '/faq':
+      return buildFaqStructuredData(origin);
+    default:
+      return null;
+  }
 }

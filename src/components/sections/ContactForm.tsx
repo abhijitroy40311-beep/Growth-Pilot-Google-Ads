@@ -1,10 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowRight,
-  CheckCircle2,
   Loader2,
   Send,
   Mail,
@@ -16,10 +13,8 @@ import {
   SubmissionReceipt,
   THANK_YOU_RECEIPT_STORAGE_KEY,
   validateContactForm,
-  buildEmailJsTemplateParams,
   buildWhatsAppContactUrl,
   buildWhatsAppInquiryMessage,
-  isStaticHostApiUnavailable,
 } from '../../lib/validation';
 import { servicesData } from '../../data/services';
 import { siteConfig } from '../../data/siteConfig';
@@ -34,6 +29,19 @@ const budgetOptions = [
   '$10,000+',
 ];
 
+const INITIAL_FORM_DATA: ContactFormPayload = {
+  name: '',
+  businessName: '',
+  email: '',
+  phone: '',
+  websiteUrl: '',
+  serviceOfInterest: '',
+  projectBudget: '',
+  projectGoals: '',
+  consent: false,
+  honeypot: '',
+};
+
 interface FailedDeliveryContext {
   inquiryId: string;
   diagnostic: string | null;
@@ -43,71 +51,17 @@ interface FailedDeliveryContext {
 export const ContactForm: React.FC = () => {
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
-  const [formData, setFormData] = useState<ContactFormPayload>({
-    name: '',
-    businessName: '',
-    email: '',
-    phone: '',
-    websiteUrl: '',
-    serviceOfInterest: '',
-    projectBudget: '',
-    projectGoals: '',
-    consent: false,
-    honeypot: '',
-  });
+  const [formData, setFormData] = useState<ContactFormPayload>(INITIAL_FORM_DATA);
 
   const [errors, setErrors] = useState<ContactFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [failedDelivery, setFailedDelivery] = useState<FailedDeliveryContext | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [confirmationReceipt, setConfirmationReceipt] = useState<SubmissionReceipt | null>(null);
 
   const formRef = useRef<HTMLFormElement>(null);
   const errorAlertRef = useRef<HTMLDivElement>(null);
-  const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const submittingRef = useRef(false);
-  const redirectTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (redirectTimerRef.current !== null) {
-        window.clearTimeout(redirectTimerRef.current);
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!confirmationReceipt || typeof document === 'undefined') return;
-    const htmlEl = document.documentElement;
-    const prevHtmlOverflow = htmlEl.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    htmlEl.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-
-    const rafId = window.requestAnimationFrame(() => {
-      confirmButtonRef.current?.focus();
-    });
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      htmlEl.style.overflow = prevHtmlOverflow;
-      document.body.style.overflow = prevBodyOverflow;
-    };
-  }, [confirmationReceipt]);
-
-  const navigateToThankYou = useCallback(
-    (receipt: SubmissionReceipt) => {
-      if (redirectTimerRef.current !== null) {
-        window.clearTimeout(redirectTimerRef.current);
-        redirectTimerRef.current = null;
-      }
-      navigate('/thank-you', {
-        state: { receipt },
-        replace: true,
-      });
-    },
-    [navigate]
-  );
+  const lastSubmitTimestampRef = useRef<number>(0);
 
   const scrollAndFocusErrorAlert = () => {
     window.requestAnimationFrame(() => {
@@ -146,16 +100,10 @@ export const ContactForm: React.FC = () => {
     if (!nextReceipt.emailDispatched) {
       return;
     }
+    setFormData(INITIAL_FORM_DATA);
     setErrors({});
     setServerError(null);
     setFailedDelivery(null);
-    trackConversionEvent('generate_lead', {
-      inquiry_id: nextReceipt.inquiryId,
-      service_of_interest: nextReceipt.summary.serviceOfInterest,
-      contact_method: 'form',
-      event_category: 'lead',
-      event_label: nextReceipt.summary.serviceOfInterest,
-    });
     try {
       window.sessionStorage.setItem(
         THANK_YOU_RECEIPT_STORAGE_KEY,
@@ -164,16 +112,17 @@ export const ContactForm: React.FC = () => {
     } catch {
       // Ignore storage quota errors
     }
-
-    if (reducedMotion) {
-      navigateToThankYou(nextReceipt);
-      return;
-    }
-
-    setConfirmationReceipt(nextReceipt);
-    redirectTimerRef.current = window.setTimeout(() => {
-      navigateToThankYou(nextReceipt);
-    }, 1150);
+    trackConversionEvent('generate_lead', {
+      inquiry_id: nextReceipt.inquiryId,
+      service_of_interest: nextReceipt.summary.serviceOfInterest,
+      contact_method: 'form',
+      event_category: 'lead',
+      event_label: nextReceipt.summary.serviceOfInterest,
+    });
+    navigate('/thank-you', {
+      state: { receipt: nextReceipt },
+      replace: true,
+    });
   };
 
   const handleChange = (
@@ -207,7 +156,7 @@ export const ContactForm: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submittingRef.current || confirmationReceipt !== null) {
+    if (submittingRef.current) {
       return;
     }
     setServerError(null);
@@ -227,10 +176,16 @@ export const ContactForm: React.FC = () => {
       return;
     }
 
+    if (Date.now() - lastSubmitTimestampRef.current < 1500) {
+      setServerError('Please wait a moment before submitting again.');
+      scrollAndFocusErrorAlert();
+      return;
+    }
+
+    setErrors({});
     submittingRef.current = true;
     setSubmitting(true);
-    const { serviceId, templateId, publicKey } = siteConfig.emailjs;
-    const recipientEmail = siteConfig.contact.email || 'growthpilot.agency.global@gmail.com';
+    lastSubmitTimestampRef.current = Date.now();
     const clientInquiryId = `GP-${Date.now().toString(36).toUpperCase()}-${Math.random()
       .toString(36)
       .substring(2, 6)
@@ -248,7 +203,7 @@ export const ContactForm: React.FC = () => {
     };
 
     try {
-      // 1. Authoritative Server-Side Delivery via /api/contact (keeps private keys server-side)
+      // Authoritative Server-Side Delivery via /api/contact (keeps private keys server-side)
       const response = await fetch(siteConfig.contact.inquiryEndpoint, {
         method: 'POST',
         headers: {
@@ -263,20 +218,33 @@ export const ContactForm: React.FC = () => {
 
       const resContentType = response.headers.get('content-type') || '';
       const isJson = resContentType.toLowerCase().includes('application/json');
-      const isHtmlResponse = resContentType.toLowerCase().includes('text/html');
-      const staticHostUnavailable = isStaticHostApiUnavailable(
-        response.status,
-        resContentType
-      );
 
       if (isJson) {
         const data = await response.json();
 
+        if (response.status === 409) {
+          setServerError(
+            data.message ||
+              'This inquiry was already submitted or is currently being processed.'
+          );
+          scrollAndFocusErrorAlert();
+          return;
+        }
+
         if (response.status === 429) {
           recordDeliveryFailure(
             data.message ||
-            'Too many inquiries were sent from this connection. Please use WhatsApp or your Email App below to send your brief directly.',
+              'Too many inquiries were sent from this connection. Please use WhatsApp or your Email App below to send your brief directly.',
             'Rate limit exceeded (HTTP 429). Please use WhatsApp or your Email App below to send your brief directly.'
+          );
+          return;
+        }
+
+        if (response.status === 413) {
+          recordDeliveryFailure(
+            data.message ||
+              'Your submission exceeds the maximum allowed size. Please shorten your message or use WhatsApp or your Email App below.',
+            'Payload too large (HTTP 413).'
           );
           return;
         }
@@ -289,7 +257,7 @@ export const ContactForm: React.FC = () => {
           }
           setServerError(
             data.message ||
-            'Unable to submit your inquiry right now. Please verify your details and try again.'
+              'Unable to submit your inquiry right now. Please verify your details and try again.'
           );
           window.requestAnimationFrame(() => {
             if (!focusFirstErrorField(nextErrors)) {
@@ -304,89 +272,37 @@ export const ContactForm: React.FC = () => {
         }
 
         if (response.ok && data.ok && data.emailDispatched === true) {
-          finalizeAndRedirectToThankYou({
+          const nextReceipt: SubmissionReceipt = {
             inquiryId: data.inquiryId || clientInquiryId,
             submittedAt: data.submittedAt || submittedAt,
             emailDispatched: true,
             emailError: null,
-            emailjsServiceId: data.emailjsServiceId || serviceId,
-            emailjsTemplateId: data.emailjsTemplateId || templateId,
             message: data.message,
             summary: data.summary,
             formData: validation.sanitized,
-          });
+          };
+          finalizeAndRedirectToThankYou(nextReceipt);
           return;
         }
 
         recordDeliveryFailure(
           data.message ||
-          'Your inquiry could not be delivered by email right now. Please send it via WhatsApp or Email below so nothing is lost.',
+            'Your inquiry could not be delivered by email right now. Please send it via WhatsApp or Email below so nothing is lost.',
           typeof data.emailError === 'string' ? data.emailError : null
         );
         return;
       }
 
-      // 2. Fallback to @emailjs/browser ONLY when static preview host has no backend API (404/405/HTML)
-      if (staticHostUnavailable && serviceId && templateId && publicKey) {
-        try {
-          const templateParams = buildEmailJsTemplateParams(
-            validation.sanitized,
-            clientInquiryId,
-            submittedAt,
-            recipientEmail
-          );
-          const emailjsModule = await import('@emailjs/browser');
-          const emailjs = emailjsModule.default || emailjsModule;
-          await emailjs.send(serviceId, templateId, templateParams, {
-            publicKey,
-          });
-          finalizeAndRedirectToThankYou({
-            inquiryId: clientInquiryId,
-            submittedAt,
-            emailDispatched: true,
-            emailError: null,
-            emailjsServiceId: serviceId,
-            emailjsTemplateId: templateId,
-            message:
-              'Thank you. Your project inquiry has been sent directly to our inbox via EmailJS.',
-            summary: {
-              name: validation.sanitized.name,
-              businessName: validation.sanitized.businessName,
-              email: validation.sanitized.email,
-              serviceOfInterest: validation.sanitized.serviceOfInterest,
-            },
-            formData: validation.sanitized,
-          });
-          return;
-        } catch (sdkErr) {
-          const sdkMsg =
-            sdkErr && typeof sdkErr === 'object' && 'text' in sdkErr
-              ? String((sdkErr as { text: string }).text)
-              : sdkErr instanceof Error
-                ? sdkErr.message
-                : 'EmailJS dispatch failed';
-          const apiNote = isHtmlResponse
-            ? ` (backend API returned HTML instead of JSON on HTTP ${response.status})`
-            : '';
-          recordDeliveryFailure(
-            'Unable to send your inquiry via email right now. Please use WhatsApp or your Email App below to send it directly.',
-            `EmailJS (${serviceId} / ${templateId}): ${sdkMsg}${apiNote}`
-          );
-          return;
-        }
+      if (response.status === 409) {
+        setServerError('This inquiry was already submitted or is currently being processed.');
+        scrollAndFocusErrorAlert();
+        return;
       }
 
-      if (staticHostUnavailable) {
-        const missingBuildVars: string[] = [];
-        if (!serviceId) missingBuildVars.push('VITE_EMAILJS_SERVICE_ID');
-        if (!templateId) missingBuildVars.push('VITE_EMAILJS_TEMPLATE_ID');
-        if (!publicKey) missingBuildVars.push('VITE_EMAILJS_PUBLIC_KEY');
-        const apiDetail = isHtmlResponse
-          ? `Backend API returned HTML instead of JSON (HTTP ${response.status})`
-          : `API returned HTTP ${response.status}`;
+      if (response.status === 413) {
         recordDeliveryFailure(
-          'Our backend inquiry endpoint is unavailable on this static host, and browser fallback EmailJS keys are missing in this build. Please use WhatsApp or your Email App below to send your brief directly.',
-          `${apiDetail}${missingBuildVars.length ? ` (missing fallback ${missingBuildVars.join(', ')})` : ''}`
+          'Your submission exceeds the maximum allowed size. Please shorten your message or use WhatsApp or your Email App below.',
+          'Payload too large (HTTP 413).'
         );
         return;
       }
@@ -423,15 +339,14 @@ export const ContactForm: React.FC = () => {
     : null;
 
   return (
-    <>
-      <form
-        ref={formRef}
-        id="inquiry-form"
-        noValidate
-        aria-busy={submitting || confirmationReceipt !== null}
-        onSubmit={handleSubmit}
-        className="rounded-lg border border-white/12 bg-[#111318] p-5 sm:p-8 md:p-10 space-y-6"
-      >
+    <form
+      ref={formRef}
+      id="inquiry-form"
+      noValidate
+      aria-busy={submitting}
+      onSubmit={handleSubmit}
+      className="rounded-lg border border-white/12 bg-[#111318] p-5 sm:p-8 md:p-10 space-y-6"
+    >
         {serverError && (
           <div
             ref={errorAlertRef}
@@ -817,15 +732,10 @@ export const ContactForm: React.FC = () => {
 
           <button
             type="submit"
-            disabled={submitting || confirmationReceipt !== null}
+            disabled={submitting}
             className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-md bg-[#F4F5F7] px-7 py-3 text-sm sm:text-base font-semibold text-[#090A0D] transition-colors duration-150 hover:bg-[#18C4A8] disabled:cursor-not-allowed disabled:opacity-75 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
           >
-            {confirmationReceipt ? (
-              <>
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Inquiry Confirmed! Opening Receipt...</span>
-              </>
-            ) : submitting ? (
+            {submitting ? (
               <>
                 <Loader2
                   className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
@@ -842,77 +752,5 @@ export const ContactForm: React.FC = () => {
           </button>
         </div>
       </form>
-
-      {confirmationReceipt &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="inquiry-confirmation-popup-title"
-            aria-describedby="inquiry-confirmation-popup-desc"
-            data-testid="contact-confirmation-popup"
-            className="gp-backdrop-enter fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          >
-            <div className="gp-popup-enter relative w-full max-w-md rounded-lg border border-[#18C4A8]/45 bg-[#111318] p-6 sm:p-8 text-center shadow-2xl">
-              <div
-                aria-hidden="true"
-                className="mx-auto flex h-14 w-14 items-center justify-center rounded-md border border-[#18C4A8]/40 bg-[#18C4A8]/12 text-[#18C4A8]"
-              >
-                <CheckCircle2 className="h-7 w-7" />
-              </div>
-
-              <p className="mt-4 font-mono text-[11px] uppercase tracking-widest text-[#18C4A8]">
-                Inquiry Dispatched
-              </p>
-              <h2
-                id="inquiry-confirmation-popup-title"
-                className="mt-2 text-2xl font-bold tracking-tight text-[#F4F5F7]"
-              >
-                Inquiry Sent Successfully!
-              </h2>
-              <p
-                id="inquiry-confirmation-popup-desc"
-                className="mt-2.5 text-sm leading-relaxed text-[#A6ADBB]"
-              >
-                Thank you,{' '}
-                <strong className="font-semibold text-[#F4F5F7]">
-                  {confirmationReceipt.summary.name}
-                </strong>
-                . Your project brief has been received for{' '}
-                <strong className="font-semibold text-[#F4F5F7]">
-                  {confirmationReceipt.summary.businessName}
-                </strong>
-                .
-              </p>
-
-              <div className="mt-4 inline-flex items-center gap-2 rounded-md border border-white/12 bg-[#090A0D] px-3 py-1.5 font-mono text-xs text-[#A6ADBB]">
-                <span>Ref:</span>
-                <strong className="text-[#F4F5F7]">{confirmationReceipt.inquiryId}</strong>
-              </div>
-
-              <div className="mt-6 space-y-2">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                  <div className="gp-progress-fill h-full w-full bg-[#18C4A8]" />
-                </div>
-                <p className="text-xs text-[#18C4A8]">
-                  Opening your Thank You confirmation page...
-                </p>
-              </div>
-
-              <button
-                ref={confirmButtonRef}
-                type="button"
-                onClick={() => navigateToThankYou(confirmationReceipt)}
-                className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-[#F4F5F7] px-5 py-2.5 text-sm font-semibold text-[#090A0D] transition-colors duration-150 hover:bg-[#18C4A8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
-              >
-                <span>View Confirmation Now</span>
-                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-              </button>
-            </div>
-          </div>,
-          document.body
-        )}
-    </>
   );
 };

@@ -11,6 +11,8 @@ export interface EmailJsServerConfig {
 export interface EmailJsDispatchResult {
   sent: boolean;
   err: string | null;
+  statusCode?: number;
+  retryAfterSeconds?: number;
 }
 
 export interface DispatchEmailJsOptions {
@@ -22,10 +24,31 @@ export interface DispatchEmailJsOptions {
 }
 
 const DEFAULT_EMAILJS_TIMEOUT_MS = 8500;
+const BUSINESS_RECIPIENT_EMAIL = 'growthpilot.agency.global@gmail.com';
+
+function sanitizeUpstreamErrorText(raw: string, privateKey: string): string {
+  let text = raw.replace(/[\r\n\x00-\x1F\x7F]+/g, ' ').trim();
+  if (privateKey) {
+    text = text.split(privateKey).join('[REDACTED]');
+  }
+  if (text.length > 300) {
+    text = `${text.slice(0, 297)}...`;
+  }
+  return text;
+}
+
+function parseRetryAfterSeconds(headerValue: string | null, fallbackSeconds = 5): number {
+  if (!headerValue) return fallbackSeconds;
+  const parsed = Number(headerValue.trim());
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallbackSeconds;
+  }
+  return Math.max(1, Math.ceil(parsed));
+}
 
 /**
- * Reads EmailJS server configuration from environment variables without
- * hardcoded secret or unconfirmed service ID fallbacks.
+ * Reads EmailJS server configuration strictly from server environment variables
+ * without VITE_* fallbacks, CONTACT_EMAIL reads, or hardcoded credentials.
  */
 export function readEmailJsServerConfig(
   env?: Record<string, string | undefined>
@@ -33,15 +56,11 @@ export function readEmailJsServerConfig(
   const sourceEnv: Record<string, string | undefined> =
     env ?? (typeof process !== 'undefined' && process.env ? process.env : {});
   return {
-    serviceId: (sourceEnv.EMAILJS_SERVICE_ID || sourceEnv.VITE_EMAILJS_SERVICE_ID || '').trim(),
-    templateId: (sourceEnv.EMAILJS_TEMPLATE_ID || sourceEnv.VITE_EMAILJS_TEMPLATE_ID || '').trim(),
-    publicKey: (sourceEnv.EMAILJS_PUBLIC_KEY || sourceEnv.VITE_EMAILJS_PUBLIC_KEY || '').trim(),
+    serviceId: (sourceEnv.EMAILJS_SERVICE_ID || '').trim(),
+    templateId: (sourceEnv.EMAILJS_TEMPLATE_ID || '').trim(),
+    publicKey: (sourceEnv.EMAILJS_PUBLIC_KEY || '').trim(),
     privateKey: (sourceEnv.EMAILJS_PRIVATE_KEY || '').trim(),
-    recipientEmail: (
-      sourceEnv.CONTACT_EMAIL ||
-      sourceEnv.VITE_CONTACT_EMAIL ||
-      'growthpilot.agency.global@gmail.com'
-    ).trim(),
+    recipientEmail: BUSINESS_RECIPIENT_EMAIL,
   };
 }
 
@@ -88,15 +107,39 @@ export async function dispatchEmailJsRest({
       }),
     });
 
-    const responseText = (await emailResponse.text()).trim();
+    const responseText = sanitizeUpstreamErrorText(
+      await emailResponse.text(),
+      config.privateKey
+    );
+
     if (emailResponse.ok) {
-      return { sent: true, err: null };
+      return {
+        sent: true,
+        err: null,
+        statusCode: emailResponse.status,
+      };
+    }
+
+    const formattedErr = `EmailJS (${config.serviceId} / ${config.templateId}): ${
+      responseText || `HTTP ${emailResponse.status}`
+    }`;
+
+    if (emailResponse.status === 429) {
+      return {
+        sent: false,
+        statusCode: 429,
+        retryAfterSeconds: parseRetryAfterSeconds(
+          emailResponse.headers.get('Retry-After'),
+          5
+        ),
+        err: formattedErr,
+      };
     }
 
     return {
       sent: false,
-      err: `EmailJS (${config.serviceId} / ${config.templateId}): ${responseText || `HTTP ${emailResponse.status}`
-        }`,
+      statusCode: emailResponse.status,
+      err: formattedErr,
     };
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
@@ -106,12 +149,15 @@ export async function dispatchEmailJsRest({
       };
     }
 
+    const safeMsg = sanitizeUpstreamErrorText(
+      err instanceof Error ? err.message : 'Unable to reach EmailJS API.',
+      config.privateKey
+    );
     return {
       sent: false,
-      err: err instanceof Error ? err.message : 'Unable to reach EmailJS API.',
+      err: safeMsg || 'Unable to reach EmailJS API.',
     };
   } finally {
     clearTimeout(timer);
   }
 }
-

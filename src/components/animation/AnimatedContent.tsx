@@ -29,8 +29,9 @@ export const AnimatedContent: React.FC<AnimatedContentProps> = ({
   className = '',
 }) => {
   const reducedMotion = useReducedMotion();
-  const observerUnavailable = typeof IntersectionObserver === 'undefined';
-  const bypass = reducedMotion || initiallyVisible || observerUnavailable;
+  // Keep initial bypass deterministic between SSR prerender and client hydration;
+  // useEffect reveals immediately when IntersectionObserver is unavailable.
+  const bypass = reducedMotion || initiallyVisible;
   const [visible, setVisible] = useState<boolean>(bypass);
   const containerRef = useRef<HTMLDivElement>(null);
 

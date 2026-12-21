@@ -23,6 +23,7 @@ server.js
 .env.test.local
 .env.production.local
 .env.*
+.dev.vars
 !.env.example
 
 # Vite, Bundler & Tooling Caches

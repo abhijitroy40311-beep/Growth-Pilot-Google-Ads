@@ -11,9 +11,8 @@ import {
 } from 'lucide-react';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { getRouteMetaByPath } from '../lib/routeMeta';
+import { buildServicesStructuredData } from '../lib/seo';
 import { servicesData } from '../data/services';
-import { siteConfig } from '../data/siteConfig';
-import { buildBreadcrumbSchema } from '../lib/seo';
 import { AnimatedContent } from '../components/animation/AnimatedContent';
 import { EditorialEyebrow } from '../components/ui/EditorialPrimitives';
 import { scrollToTargetSmooth } from '../lib/scrollLogic';
@@ -30,39 +29,7 @@ const iconMap = {
 export const Services: React.FC = () => {
   const reducedMotion = useReducedMotion();
 
-  const structuredData = [
-    buildBreadcrumbSchema([
-      { name: 'Home', path: '/' },
-      { name: 'Services', path: '/services' },
-    ]),
-    {
-      '@context': 'https://schema.org',
-      '@type': 'ItemList',
-      name: 'GrowthPilot Google Ads Management & Digital Growth Services',
-      itemListElement: servicesData.map((s, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        item: {
-          '@type': 'Service',
-          name: s.title,
-          description: s.fullDescription,
-          provider: {
-            '@type': 'Organization',
-            name: siteConfig.brandName,
-            url: siteConfig.domain,
-          },
-          areaServed: [
-            { '@type': 'Country', name: 'United States' },
-            { '@type': 'Country', name: 'United Kingdom' },
-            { '@type': 'Country', name: 'Australia' },
-            { '@type': 'Country', name: 'Canada' },
-            { '@type': 'Country', name: 'Ireland' },
-            { '@type': 'Country', name: 'New Zealand' },
-          ],
-        },
-      })),
-    },
-  ];
+  const structuredData = buildServicesStructuredData();
 
   const meta = getRouteMetaByPath('/services')!;
 

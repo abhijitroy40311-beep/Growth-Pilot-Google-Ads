@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GrowthPilot Automated SEO Report",
+  "type": "object",
+  "required": ["generatedAt", "siteUrl", "summary", "issues", "lighthouse", "searchConsole"],
+  "properties": {
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "siteUrl": { "type": "string", "format": "uri" },
+    "summary": {
+      "type": "object",
+      "required": ["totalIssues", "critical", "high", "medium", "low", "newIssues", "recurringIssues", "pagesCrawled", "gscStatus", "lighthouseAudits"],
+      "properties": {
+        "totalIssues": { "type": "integer", "minimum": 0 },
+        "critical": { "type": "integer", "minimum": 0 },
+        "high": { "type": "integer", "minimum": 0 },
+        "medium": { "type": "integer", "minimum": 0 },
+        "low": { "type": "integer", "minimum": 0 },
+        "newIssues": { "type": "integer", "minimum": 0 },
+        "recurringIssues": { "type": "integer", "minimum": 0 },
+        "pagesCrawled": { "type": "integer", "minimum": 0 },
+        "gscStatus": { "type": "string" },
+        "lighthouseAudits": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "url", "code", "description", "evidence", "recommendation", "firstDetected", "status", "source"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "enum": ["Critical", "High", "Medium", "Low"] },
+          "url": { "type": "string" },
+          "code": { "type": "string" },
+          "description": { "type": "string" },
+          "evidence": { "type": "string" },
+          "recommendation": { "type": "string" },
+          "firstDetected": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "status": { "enum": ["new", "recurring"] },
+          "source": { "type": "string" }
+        }
+      }
+    },
+    "crawl": { "type": ["object", "null"] },
+    "lighthouse": { "type": "array" },
+    "searchConsole": { "type": "object" }
+  }
+}

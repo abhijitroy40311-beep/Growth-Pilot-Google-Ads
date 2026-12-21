@@ -25,6 +25,7 @@ import {
   isAllowedOrigin,
   buildStrictCorsHeaders,
   createRateLimiter,
+  createSubmissionDeduplicator,
   resolveRuntimeOrigins,
 } from './apiSecurity';
 import contactHandler from '../../api/contact';
@@ -34,8 +35,8 @@ import { projectsData } from '../data/projects';
 import { faqsData } from '../data/faqs';
 import { siteConfig } from '../data/siteConfig';
 
-test('siteConfig exposes connected API endpoints without private keys', () => {
-  assert.equal('privateKey' in siteConfig.emailjs, false);
+test('siteConfig exposes connected API endpoints without client EmailJS config or private keys', () => {
+  assert.equal('emailjs' in siteConfig, false);
   assert.equal(siteConfig.contact.inquiryEndpoint, '/api/contact');
   assert.equal(siteConfig.contact.healthEndpoint, '/api/health');
   assert.equal(siteConfig.contact.email, 'growthpilot.agency.global@gmail.com');
@@ -76,6 +77,7 @@ test('buildEmailJsTemplateParams formats all client inquiry fields for EmailJS',
     name: 'Aarav Mehta',
     businessName: 'Meridian Precision Systems',
     email: 'aarav@meridiansystems.com',
+    subject: 'Google Ads Audit Request',
     serviceOfInterest: 'Website Design & Development',
     projectGoals: 'We want to redesign our B2B website and track RFQ enquiries properly.',
     consent: true,
@@ -88,10 +90,16 @@ test('buildEmailJsTemplateParams formats all client inquiry fields for EmailJS',
   assert.equal(params.from_name, 'Aarav Mehta');
   assert.equal(params.from_email, 'aarav@meridiansystems.com');
   assert.equal(params.reply_to, 'aarav@meridiansystems.com');
+  assert.equal(params.to_email, 'growthpilot.agency.global@gmail.com');
+  assert.equal(params.subject, 'New GrowthPilot Website Enquiry');
+  assert.equal(params.visitor_subject, 'Google Ads Audit Request');
+  assert.equal(params.source, 'GrowthPilot Website');
   assert.equal(params.business_name, 'Meridian Precision Systems');
   assert.equal(params.service_of_interest, 'Website Design & Development');
   assert.equal(params.inquiry_id, 'GP-TEST-01');
   assert.ok(params.message.includes('Meridian Precision Systems'));
+  assert.ok(params.message.includes('Source: GrowthPilot Website'));
+  assert.ok(params.message.includes('Subject: Google Ads Audit Request'));
 });
 
 test('validateContactForm blocks honeypot spam submissions', () => {
@@ -276,14 +284,20 @@ test('shouldTrackLeadSubmission deduplicates conversion events by inquiryId', ()
   assert.equal(shouldTrackLeadSubmission('GP-LEAD-002', trackerSet), true);
 });
 
-test('readEmailJsServerConfig ignores VITE_EMAILJS_PRIVATE_KEY and avoids hardcoded secrets', () => {
+test('readEmailJsServerConfig ignores VITE_EMAILJS_* and CONTACT_EMAIL and avoids hardcoded secrets', () => {
   const cfg = readEmailJsServerConfig({
+    VITE_EMAILJS_SERVICE_ID: 'service_vite_ignored',
+    VITE_EMAILJS_TEMPLATE_ID: 'template_vite_ignored',
+    VITE_EMAILJS_PUBLIC_KEY: 'pub_vite_ignored',
     VITE_EMAILJS_PRIVATE_KEY: 'should_never_be_used',
+    CONTACT_EMAIL: 'override-ignored@example.com',
+    VITE_CONTACT_EMAIL: 'vite-override-ignored@example.com',
   });
   assert.equal(cfg.serviceId, '');
   assert.equal(cfg.templateId, '');
   assert.equal(cfg.publicKey, '');
   assert.equal(cfg.privateKey, '');
+  assert.equal(cfg.recipientEmail, 'growthpilot.agency.global@gmail.com');
 });
 
 test('dispatchEmailJsRest reports genuine success/failure without false 450ms timeout success', async () => {
@@ -379,18 +393,61 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
     }
   );
   assert.equal(healthRes.status, 200);
+  assert.equal(healthRes.headers.get('Cache-Control'), 'no-store');
   const healthBody = (await healthRes.json()) as {
     status: string;
-    emailjs: { configured: boolean; privateKeyConfigured: boolean };
+    application: string;
+    api: string;
+    service: string;
+    emailjs: {
+      configured: boolean;
+      serviceIdConfigured: boolean;
+      templateIdConfigured: boolean;
+      publicKeyConfigured: boolean;
+      privateKeyConfigured: boolean;
+      missing: string[];
+      serviceId?: string;
+      templateId?: string;
+    };
   };
   assert.equal(healthBody.status, 'ok');
+  assert.equal(healthBody.application, 'ok');
+  assert.equal(healthBody.api, 'ok');
+  assert.equal(healthBody.service, 'GrowthPilot Cloudflare Worker API');
   assert.equal(healthBody.emailjs.configured, true);
+  assert.equal(healthBody.emailjs.serviceIdConfigured, true);
+  assert.equal(healthBody.emailjs.templateIdConfigured, true);
+  assert.equal(healthBody.emailjs.publicKeyConfigured, true);
   assert.equal(healthBody.emailjs.privateKeyConfigured, true);
+  assert.deepEqual(healthBody.emailjs.missing, []);
+  assert.equal('serviceId' in healthBody.emailjs, false);
+  assert.equal('templateId' in healthBody.emailjs, false);
+
+  const degradedHealthRes = await workerHandler.fetch(
+    new Request('https://growthpilot-google-ads.agancy.workers.dev/api/health'),
+    {
+      EMAILJS_SERVICE_ID: 'service_test',
+    }
+  );
+  assert.equal(degradedHealthRes.status, 503);
+  const degradedHealthBody = (await degradedHealthRes.json()) as {
+    status: string;
+    emailjs: { configured: boolean; missing: string[] };
+  };
+  assert.equal(degradedHealthBody.status, 'degraded');
+  assert.equal(degradedHealthBody.emailjs.configured, false);
+  assert.deepEqual(degradedHealthBody.emailjs.missing, [
+    'EMAILJS_TEMPLATE_ID',
+    'EMAILJS_PUBLIC_KEY',
+  ]);
 
   const badContactRes = await workerHandler.fetch(
     new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '198.51.100.1',
+      },
       body: JSON.stringify({}),
     }),
     {}
@@ -400,7 +457,10 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
   const missingEnvRes = await workerHandler.fetch(
     new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '198.51.100.2',
+      },
       body: JSON.stringify({
         name: 'Alex Rivera',
         businessName: 'Summit HVAC',
@@ -561,16 +621,82 @@ test('Vercel contactHandler & healthHandler enforce CORS, 413 size limit, and 42
     };
   };
 
-  const healthMock = createRes();
-  healthHandler(
-    { method: 'GET', headers: { origin: 'https://growthpilot-google-ads.agancy.workers.dev' } } as never,
-    healthMock.res as never
-  );
-  assert.equal(healthMock.state.statusCode, 200);
-  assert.equal(
-    healthMock.state.headers['access-control-allow-origin'],
-    'https://growthpilot-google-ads.agancy.workers.dev'
-  );
+  const savedHealthEnv = {
+    EMAILJS_SERVICE_ID: process.env.EMAILJS_SERVICE_ID,
+    EMAILJS_TEMPLATE_ID: process.env.EMAILJS_TEMPLATE_ID,
+    EMAILJS_PUBLIC_KEY: process.env.EMAILJS_PUBLIC_KEY,
+    EMAILJS_PRIVATE_KEY: process.env.EMAILJS_PRIVATE_KEY,
+  };
+
+  try {
+    process.env.EMAILJS_SERVICE_ID = 'service_health_test';
+    process.env.EMAILJS_TEMPLATE_ID = 'template_health_test';
+    process.env.EMAILJS_PUBLIC_KEY = 'pub_health_test';
+    process.env.EMAILJS_PRIVATE_KEY = 'priv_health_test';
+
+    const healthMock = createRes();
+    healthHandler(
+      { method: 'GET', headers: { origin: 'https://growthpilot-google-ads.agancy.workers.dev' } } as never,
+      healthMock.res as never
+    );
+    assert.equal(healthMock.state.statusCode, 200);
+    assert.equal(healthMock.state.headers['cache-control'], 'no-store');
+    assert.equal(
+      healthMock.state.headers['access-control-allow-origin'],
+      'https://growthpilot-google-ads.agancy.workers.dev'
+    );
+    const healthJson = JSON.parse(healthMock.state.body) as {
+      status: string;
+      application: string;
+      api: string;
+      service: string;
+      emailjs: {
+        configured: boolean;
+        serviceIdConfigured: boolean;
+        templateIdConfigured: boolean;
+        publicKeyConfigured: boolean;
+        privateKeyConfigured: boolean;
+        missing: string[];
+        serviceId?: string;
+        templateId?: string;
+      };
+    };
+    assert.equal(healthJson.status, 'ok');
+    assert.equal(healthJson.application, 'ok');
+    assert.equal(healthJson.api, 'ok');
+    assert.equal(healthJson.service, 'GrowthPilot Serverless API');
+    assert.equal(healthJson.emailjs.configured, true);
+    assert.equal(healthJson.emailjs.serviceIdConfigured, true);
+    assert.equal(healthJson.emailjs.templateIdConfigured, true);
+    assert.equal(healthJson.emailjs.publicKeyConfigured, true);
+    assert.equal(healthJson.emailjs.privateKeyConfigured, true);
+    assert.deepEqual(healthJson.emailjs.missing, []);
+    assert.equal('serviceId' in healthJson.emailjs, false);
+    assert.equal('templateId' in healthJson.emailjs, false);
+
+    delete process.env.EMAILJS_PUBLIC_KEY;
+    const degradedHealthMock = createRes();
+    healthHandler(
+      { method: 'GET', headers: { origin: 'https://growthpilot-google-ads.agancy.workers.dev' } } as never,
+      degradedHealthMock.res as never
+    );
+    assert.equal(degradedHealthMock.state.statusCode, 503);
+    const degradedJson = JSON.parse(degradedHealthMock.state.body) as {
+      status: string;
+      emailjs: { configured: boolean; missing: string[] };
+    };
+    assert.equal(degradedJson.status, 'degraded');
+    assert.equal(degradedJson.emailjs.configured, false);
+    assert.deepEqual(degradedJson.emailjs.missing, ['EMAILJS_PUBLIC_KEY']);
+  } finally {
+    for (const [key, value] of Object.entries(savedHealthEnv)) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
 
   const badCors = createRes();
   await contactHandler(
@@ -874,3 +1000,409 @@ test('workerHandler and contactHandler propagate EmailJS Gmail_API Invalid grant
   }
 });
 
+
+test('validateContactForm handles subject, message alias, non-string types, CRLF stripping, nested-tag XSS, and length limits', () => {
+  // message fallback alias when projectGoals is absent
+  const aliasRes = validateContactForm({
+    name: 'Priya\r\nSharma',
+    businessName: 'Apex Dental Studio',
+    email: 'priya@apexdental.example',
+    serviceOfInterest: 'Google Ads Management',
+    subject: 'Implant\nCampaign\r\nInquiry',
+    message: 'Looking to generate high-intent dental implant consultations across London.',
+    consent: true,
+  });
+  assert.equal(aliasRes.valid, true);
+  assert.equal(aliasRes.sanitized.name, 'Priya Sharma');
+  assert.equal(aliasRes.sanitized.subject, 'Implant Campaign Inquiry');
+  assert.equal(
+    aliasRes.sanitized.projectGoals,
+    'Looking to generate high-intent dental implant consultations across London.'
+  );
+
+  // Non-string runtime types fail cleanly with field errors (never TypeError)
+  const nonStringRes = validateContactForm({
+    name: 12345 as unknown as string,
+    businessName: { org: 'Bad' } as unknown as string,
+    email: ['bad@example.com'] as unknown as string,
+    serviceOfInterest: true as unknown as string,
+    projectGoals: 999 as unknown as string,
+    consent: true,
+  });
+  assert.equal(nonStringRes.valid, false);
+  assert.ok(nonStringRes.errors.name);
+  assert.ok(nonStringRes.errors.businessName);
+  assert.ok(nonStringRes.errors.email);
+  assert.ok(nonStringRes.errors.serviceOfInterest);
+  assert.ok(nonStringRes.errors.projectGoals);
+
+  // Nested-tag XSS bypass and event handler / URI vectors rejected
+  const nestedXss = validateContactForm({
+    name: 'Alex Morgan',
+    businessName: 'Summit HVAC',
+    email: 'alex@summithvac.example',
+    serviceOfInterest: 'Google Ads Management',
+    projectGoals: 'Hello <scr<script>ipt>alert(1)</script> we need more HVAC leads.',
+    consent: true,
+  });
+  assert.equal(nestedXss.valid, false);
+  assert.ok(nestedXss.errors.projectGoals);
+
+  const handlerXss = validateContactForm({
+    name: 'Alex <img src=x onerror=alert(1)>',
+    businessName: 'Summit HVAC',
+    email: 'alex@summithvac.example',
+    serviceOfInterest: 'Google Ads Management',
+    projectGoals: 'javascript:alert(document.cookie) and more project goals here.',
+    consent: true,
+  });
+  assert.equal(handlerXss.valid, false);
+  assert.ok(handlerXss.errors.name);
+  assert.ok(handlerXss.errors.projectGoals);
+
+  // Tag stripping runs before min-length checks
+  const strippedTooShort = validateContactForm({
+    name: 'Alex Morgan',
+    businessName: 'Summit HVAC',
+    email: 'alex@summithvac.example',
+    serviceOfInterest: 'Google Ads Management',
+    projectGoals: '<p><b>Too short!</b></p>',
+    consent: true,
+  });
+  assert.equal(strippedTooShort.valid, false);
+  assert.ok(strippedTooShort.errors.projectGoals);
+
+  // Length limits enforced on email, websiteUrl, serviceOfInterest, projectBudget, subject
+  const tooLong = validateContactForm({
+    name: 'A'.repeat(101),
+    businessName: 'B'.repeat(121),
+    email: `${'e'.repeat(245)}@example.com`,
+    websiteUrl: `https://example.com/${'p'.repeat(490)}`,
+    serviceOfInterest: 'S'.repeat(151),
+    projectBudget: 'P'.repeat(101),
+    subject: 'J'.repeat(161),
+    projectGoals: 'G'.repeat(2501),
+    consent: true,
+  });
+  assert.equal(tooLong.valid, false);
+  assert.ok(tooLong.errors.name);
+  assert.ok(tooLong.errors.businessName);
+  assert.ok(tooLong.errors.email);
+  assert.ok(tooLong.errors.websiteUrl);
+  assert.ok(tooLong.errors.serviceOfInterest);
+  assert.ok(tooLong.errors.projectBudget);
+  assert.ok(tooLong.errors.subject);
+  assert.ok(tooLong.errors.projectGoals);
+});
+
+test('createSubmissionDeduplicator handles in-flight locks, 60s success dedup, and failure release', () => {
+  const dedup = createSubmissionDeduplicator({ windowMs: 60_000, maxEntries: 3 });
+  const keys = ['id:GP-DEDUP-1', 'fp:1.2.3.4|a@b.com|Ads|Goals'];
+
+  assert.equal(dedup.tryAcquire(keys, 1000), true);
+  // Concurrent duplicate blocked while in-flight
+  assert.equal(dedup.tryAcquire(keys, 1100), false);
+
+  // Failure releases in-flight lock so retry succeeds
+  dedup.release(keys);
+  assert.equal(dedup.tryAcquire(keys, 1200), true);
+
+  // Committed success blocks duplicates within 60s window
+  dedup.commitSuccess(keys, 1300);
+  assert.equal(dedup.tryAcquire(['id:GP-DEDUP-1'], 30_000), false);
+  assert.equal(dedup.tryAcquire(['fp:1.2.3.4|a@b.com|Ads|Goals'], 30_000), false);
+
+  // Allowed again after 60s window expires
+  assert.equal(dedup.tryAcquire(keys, 61_300), true);
+  dedup.reset();
+});
+
+test('workerHandler & contactHandler enforce TEST 2-5 (400), TEST 6 (502/429), TEST 7 (409 dedup), TEST 8 (honeypot), and HEAD /api/health', async () => {
+  const originalFetch = globalThis.fetch;
+  const savedEnv = {
+    EMAILJS_SERVICE_ID: process.env.EMAILJS_SERVICE_ID,
+    EMAILJS_TEMPLATE_ID: process.env.EMAILJS_TEMPLATE_ID,
+    EMAILJS_PUBLIC_KEY: process.env.EMAILJS_PUBLIC_KEY,
+    EMAILJS_PRIVATE_KEY: process.env.EMAILJS_PRIVATE_KEY,
+  };
+
+  try {
+    // HEAD /api/health matches status & headers of GET with empty body (200 and 503)
+    const headOk = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/health', { method: 'HEAD' }),
+      {
+        EMAILJS_SERVICE_ID: 'service_head',
+        EMAILJS_TEMPLATE_ID: 'template_head',
+        EMAILJS_PUBLIC_KEY: 'pub_head',
+      }
+    );
+    assert.equal(headOk.status, 200);
+    assert.equal(headOk.headers.get('Cache-Control'), 'no-store');
+    assert.equal(await headOk.text(), '');
+
+    const headDegraded = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/health', { method: 'HEAD' }),
+      {}
+    );
+    assert.equal(headDegraded.status, 503);
+    assert.equal(await headDegraded.text(), '');
+
+    const methodNotAllowedHealth = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/health', { method: 'POST' }),
+      {}
+    );
+    assert.equal(methodNotAllowedHealth.status, 405);
+
+    const nodeHeadMock = createMockNodeResponse();
+    delete process.env.EMAILJS_SERVICE_ID;
+    healthHandler(
+      { method: 'HEAD', headers: { origin: 'https://growthpilot-google-ads.agancy.workers.dev' } } as never,
+      nodeHeadMock.res as never
+    );
+    assert.equal(nodeHeadMock.state.statusCode, 503);
+    assert.equal(nodeHeadMock.state.headers['cache-control'], 'no-store');
+    assert.equal(nodeHeadMock.state.body, '');
+
+    // TEST 2-5: missing name, missing email, invalid email, missing message, and non-string runtime type
+    const invalidCases = [
+      {
+        businessName: 'Summit HVAC',
+        email: 'a@b.example',
+        serviceOfInterest: 'Google Ads',
+        projectGoals: 'Looking to generate qualified enquiries.',
+        consent: true,
+      },
+      {
+        name: 'Alex Rivera',
+        businessName: 'Summit HVAC',
+        serviceOfInterest: 'Google Ads',
+        projectGoals: 'Looking to generate qualified enquiries.',
+        consent: true,
+      },
+      {
+        name: 'Alex Rivera',
+        businessName: 'Summit HVAC',
+        email: 'not-an-email',
+        serviceOfInterest: 'Google Ads',
+        projectGoals: 'Looking to generate qualified enquiries.',
+        consent: true,
+      },
+      {
+        name: 'Alex Rivera',
+        businessName: 'Summit HVAC',
+        email: 'a@b.example',
+        serviceOfInterest: 'Google Ads',
+        consent: true,
+      },
+      {
+        name: { bad: true },
+        businessName: 'Summit HVAC',
+        email: 'a@b.example',
+        serviceOfInterest: 'Google Ads',
+        projectGoals: 'Looking to generate qualified enquiries.',
+        consent: true,
+      },
+    ];
+
+    for (let i = 0; i < invalidCases.length; i++) {
+      const invalidRes = await workerHandler.fetch(
+        new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+            'Content-Type': 'application/json',
+            'CF-Connecting-IP': `198.51.100.${50 + i}`,
+          },
+          body: JSON.stringify(invalidCases[i]),
+        }),
+        {}
+      );
+      assert.equal(invalidRes.status, 400);
+    }
+
+    // TEST 8: Honeypot blocked with HTTP 400
+    const honeypotRes = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.100.60',
+        },
+        body: JSON.stringify({
+          name: 'Bot',
+          businessName: 'Bot Co',
+          email: 'bot@example.com',
+          serviceOfInterest: 'Google Ads',
+          projectGoals: 'Automated spam inquiry message here.',
+          consent: true,
+          honeypot: 'http://spam.example',
+        }),
+      }),
+      {}
+    );
+    assert.equal(honeypotRes.status, 400);
+
+    // TEST 6 & TEST 7: Upstream 429 propagation + lock release, then 502 with secret redaction + lock release, then 201 + 409 dedup
+    let fetchCalls = 0;
+    const workerEnv = {
+      EMAILJS_SERVICE_ID: 'service_pv7vtwj',
+      EMAILJS_TEMPLATE_ID: 'template_a1gp7od',
+      EMAILJS_PUBLIC_KEY: 'hetm9beKsULoWnyEO',
+      EMAILJS_PRIVATE_KEY: 'super_secret_private_key_123',
+    };
+    const dedupPayload = {
+      name: 'Jordan Lee',
+      businessName: 'Northstar Solar',
+      email: 'jordan@northstarsolar.example',
+      serviceOfInterest: 'Google Ads Management',
+      projectGoals: 'Need qualified residential solar installation leads in Austin.',
+      consent: true,
+      inquiryId: 'GP-DEDUP-WORKER-1',
+    };
+
+    // Invalid payload with same inquiryId does NOT poison dedup
+    const preInvalidRes = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.100.61',
+        },
+        body: JSON.stringify({ ...dedupPayload, email: 'invalid-email' }),
+      }),
+      workerEnv
+    );
+    assert.equal(preInvalidRes.status, 400);
+
+    // Upstream 429 propagates 429 + Retry-After and releases dedup lock
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return new Response('Too many requests', { status: 429, headers: { 'Retry-After': '7' } });
+    }) as typeof fetch;
+
+    const upstream429Res = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.100.61',
+        },
+        body: JSON.stringify(dedupPayload),
+      }),
+      workerEnv
+    );
+    assert.equal(upstream429Res.status, 429);
+    assert.equal(upstream429Res.headers.get('Retry-After'), '7');
+
+    // Upstream 502 redacts accidental privateKey echo and releases dedup lock
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return new Response('Upstream error super_secret_private_key_123', { status: 500 });
+    }) as typeof fetch;
+
+    const upstream502Res = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.100.61',
+        },
+        body: JSON.stringify(dedupPayload),
+      }),
+      workerEnv
+    );
+    assert.equal(upstream502Res.status, 502);
+    const upstream502Json = (await upstream502Res.json()) as { emailError: string };
+    assert.equal(upstream502Json.emailError.includes('super_secret_private_key_123'), false);
+
+    // Retry succeeds (201) and subsequent duplicate returns 409 without invoking fetch again
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return new Response('OK', { status: 200 });
+    }) as typeof fetch;
+
+    const okRes = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.100.61',
+        },
+        body: JSON.stringify(dedupPayload),
+      }),
+      workerEnv
+    );
+    assert.equal(okRes.status, 201);
+    const okJson = (await okRes.json()) as Record<string, unknown>;
+    assert.equal(okJson.ok, true);
+    assert.equal(okJson.emailDispatched, true);
+    assert.equal('emailjsServiceId' in okJson, false);
+    assert.equal('emailjsTemplateId' in okJson, false);
+    const callsBeforeDup = fetchCalls;
+
+    const dupRes = await workerHandler.fetch(
+      new Request('https://growthpilot-google-ads.agancy.workers.dev/api/contact', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.100.61',
+        },
+        body: JSON.stringify(dedupPayload),
+      }),
+      workerEnv
+    );
+    assert.equal(dupRes.status, 409);
+    assert.equal(fetchCalls, callsBeforeDup);
+
+    // contactHandler also enforces 409 dedup on duplicate submission without double fetch
+    process.env.EMAILJS_SERVICE_ID = 'service_pv7vtwj';
+    process.env.EMAILJS_TEMPLATE_ID = 'template_a1gp7od';
+    process.env.EMAILJS_PUBLIC_KEY = 'hetm9beKsULoWnyEO';
+    process.env.EMAILJS_PRIVATE_KEY = 'priv_contact_test';
+
+    const nodeOk = createMockNodeResponse();
+    await contactHandler(
+      {
+        method: 'POST',
+        headers: {
+          origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+          'x-forwarded-for': '198.51.100.62',
+        },
+        body: { ...dedupPayload, inquiryId: 'GP-DEDUP-NODE-1' },
+      } as never,
+      nodeOk.res as never
+    );
+    assert.equal(nodeOk.state.statusCode, 201);
+    const nodeCallsBeforeDup = fetchCalls;
+
+    const nodeDup = createMockNodeResponse();
+    await contactHandler(
+      {
+        method: 'POST',
+        headers: {
+          origin: 'https://growthpilot-google-ads.agancy.workers.dev',
+          'x-forwarded-for': '198.51.100.62',
+        },
+        body: { ...dedupPayload, inquiryId: 'GP-DEDUP-NODE-1' },
+      } as never,
+      nodeDup.res as never
+    );
+    assert.equal(nodeDup.state.statusCode, 409);
+    assert.equal(fetchCalls, nodeCallsBeforeDup);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(savedEnv)) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
+});

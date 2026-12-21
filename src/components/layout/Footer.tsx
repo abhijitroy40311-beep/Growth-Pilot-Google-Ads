@@ -71,9 +71,9 @@ export const Footer: React.FC = () => {
 
           {/* Navigation Column */}
           <div className="sm:col-span-6 md:col-span-3 lg:col-span-2">
-            <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F5F7]">
+            <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F5F7]">
               Navigation
-            </h3>
+            </p>
             <ul className="mt-4 space-y-2.5 text-sm">
               {footerNavigation.navigation.map((item) => (
                 <li key={item.label}>
@@ -91,9 +91,9 @@ export const Footer: React.FC = () => {
 
           {/* Services Column */}
           <div className="sm:col-span-6 md:col-span-3 lg:col-span-3">
-            <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F5F7]">
+            <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F5F7]">
               Capabilities
-            </h3>
+            </p>
             <ul className="mt-4 space-y-2.5 text-sm">
               {footerNavigation.services.map((item) => (
                 <li key={item.label}>
@@ -112,9 +112,9 @@ export const Footer: React.FC = () => {
           {/* Resources, Legal & Verified Contact Column */}
           <div className="sm:col-span-12 md:col-span-6 lg:col-span-3 space-y-6">
             <div>
-              <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F5F7]">
+              <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F5F7]">
                 Resources &amp; Legal
-              </h3>
+              </p>
               <ul className="mt-4 space-y-2.5 text-sm">
                 {footerNavigation.resources.map((item) => (
                   <li key={item.label}>

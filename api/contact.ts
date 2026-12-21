@@ -12,13 +12,16 @@ import {
 import {
   MAX_CONTACT_BODY_BYTES,
   buildStrictCorsHeaders,
+  buildSubmissionDedupKeys,
   createRateLimiter,
+  createSubmissionDeduplicator,
   extractClientIp,
   isAllowedOrigin,
   resolveRuntimeOrigins,
 } from '../src/lib/apiSecurity.js';
 
 const contactRateLimiter = createRateLimiter();
+const submissionDeduplicator = createSubmissionDeduplicator();
 
 function applyHeaders(res: ServerResponse, headers: Record<string, string>) {
   for (const [key, value] of Object.entries(headers)) {
@@ -226,41 +229,103 @@ export default async function handler(
     return;
   }
 
-  const inquiryId = normalizeClientInquiryId(body.inquiryId);
-  const submittedAt = normalizeSubmittedAt(body.submittedAt);
-
-  const emailConfig = readEmailJsServerConfig();
-  const templateParams = buildEmailJsTemplateParams(
-    validation.sanitized,
-    inquiryId,
-    submittedAt,
-    emailConfig.recipientEmail
-  );
-
-  const dispatchResult = await dispatchEmailJsRest({
-    config: emailConfig,
-    templateParams,
-    origin: outboundOrigin,
+  const dedupKeys = buildSubmissionDedupKeys({
+    rawInquiryId: body.inquiryId,
+    clientIp,
+    email: validation.sanitized.email,
+    serviceOfInterest: validation.sanitized.serviceOfInterest,
+    projectGoals: validation.sanitized.projectGoals,
   });
 
-  const statusCode = dispatchResult.sent ? 201 : 502;
+  if (!submissionDeduplicator.tryAcquire(dedupKeys)) {
+    sendJson(res, 409, {
+      ok: false,
+      message:
+        'A matching inquiry was already submitted or is currently being processed. Please wait a moment before trying again.',
+    });
+    return;
+  }
 
-  sendJson(res, statusCode, {
-    ok: dispatchResult.sent,
-    inquiryId,
-    submittedAt,
-    emailjsServiceId: emailConfig.serviceId,
-    emailjsTemplateId: emailConfig.templateId,
-    emailDispatched: dispatchResult.sent,
-    emailError: dispatchResult.err,
-    message: dispatchResult.sent
-      ? "Your project inquiry has been received successfully. Thank you for contacting GrowthPilot. We'll review your requirements and get back to you within 1–2 business days."
-      : 'We could not deliver your inquiry email automatically right now. Please use WhatsApp or your Email App below to send your brief directly.',
-    summary: {
+  let committed = false;
+  try {
+    const inquiryId = normalizeClientInquiryId(body.inquiryId);
+    const submittedAt = normalizeSubmittedAt(body.submittedAt);
+
+    const emailConfig = readEmailJsServerConfig();
+    const templateParams = buildEmailJsTemplateParams(
+      validation.sanitized,
+      inquiryId,
+      submittedAt,
+      emailConfig.recipientEmail
+    );
+
+    const dispatchResult = await dispatchEmailJsRest({
+      config: emailConfig,
+      templateParams,
+      origin: outboundOrigin,
+    });
+
+    const summary = {
       name: validation.sanitized.name,
       businessName: validation.sanitized.businessName,
       email: validation.sanitized.email,
       serviceOfInterest: validation.sanitized.serviceOfInterest,
-    },
-  });
+    };
+
+    if (dispatchResult.sent) {
+      submissionDeduplicator.commitSuccess(dedupKeys);
+      committed = true;
+      sendJson(res, 201, {
+        ok: true,
+        inquiryId,
+        submittedAt,
+        emailDispatched: true,
+        emailError: null,
+        message:
+          "Your project inquiry has been received successfully. Thank you for contacting GrowthPilot. We'll review your requirements and get back to you within 1–2 business days.",
+        summary,
+      });
+      return;
+    }
+
+    if (dispatchResult.statusCode === 429) {
+      sendJson(
+        res,
+        429,
+        {
+          ok: false,
+          inquiryId,
+          submittedAt,
+          emailDispatched: false,
+          emailError: dispatchResult.err,
+          message:
+            'Our email service is temporarily busy. Please wait a few seconds and try again, or use WhatsApp or your Email App below to send your brief directly.',
+          summary,
+        },
+        { 'Retry-After': String(dispatchResult.retryAfterSeconds ?? 5) }
+      );
+      return;
+    }
+
+    sendJson(res, 502, {
+      ok: false,
+      inquiryId,
+      submittedAt,
+      emailDispatched: false,
+      emailError: dispatchResult.err,
+      message:
+        'We could not deliver your inquiry email automatically right now. Please use WhatsApp or your Email App below to send your brief directly.',
+      summary,
+    });
+  } catch {
+    sendJson(res, 500, {
+      ok: false,
+      message:
+        'An unexpected server error occurred while processing your inquiry. Please try again or use WhatsApp below.',
+    });
+  } finally {
+    if (!committed) {
+      submissionDeduplicator.release(dedupKeys);
+    }
+  }
 }

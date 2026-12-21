@@ -1,9 +1,12 @@
+import { CLIENT_INQUIRY_ID_REGEX } from './validation.js';
+
 export const MAX_CONTACT_BODY_BYTES = 64 * 1024; // 64 KB
 export const DEFAULT_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 export const DEFAULT_RATE_LIMIT_MAX_REQUESTS = 8;
+export const DEFAULT_DEDUP_WINDOW_MS = 60 * 1000; // 60 seconds
+export const DEFAULT_DEDUP_MAX_ENTRIES = 500;
 
 const STATIC_ALLOWED_ORIGIN_SET = new Set<string>([
-  'https://growthpilot-google-ads.agancy.workers.dev',
   'https://growthpilot-google-ads.agancy.workers.dev',
 ]);
 
@@ -247,6 +250,112 @@ export function createRateLimiter(options?: {
     },
     reset() {
       store.clear();
+    },
+  };
+}
+
+export interface SubmissionDeduplicator {
+  tryAcquire: (keys: string[], nowMs?: number) => boolean;
+  commitSuccess: (keys: string[], nowMs?: number) => void;
+  release: (keys: string[]) => void;
+  reset: () => void;
+}
+
+export function buildSubmissionDedupKeys(params: {
+  rawInquiryId: unknown;
+  clientIp: string;
+  email: string;
+  serviceOfInterest: string;
+  projectGoals: string;
+}): string[] {
+  const keys: string[] = [];
+  if (typeof params.rawInquiryId === 'string') {
+    const trimmed = params.rawInquiryId.trim();
+    if (CLIENT_INQUIRY_ID_REGEX.test(trimmed)) {
+      keys.push(`id:${trimmed}`);
+    }
+  }
+  keys.push(
+    `fp:${params.clientIp}|${params.email.toLowerCase()}|${params.serviceOfInterest}|${params.projectGoals}`
+  );
+  return keys;
+}
+
+/**
+ * Prevents duplicate concurrent or recently succeeded inquiry dispatches.
+ * Intended for post-validation calls only; failed dispatches call release() so retries are not blocked.
+ */
+export function createSubmissionDeduplicator(options?: {
+  windowMs?: number;
+  maxEntries?: number;
+}): SubmissionDeduplicator {
+  const windowMs = options?.windowMs ?? DEFAULT_DEDUP_WINDOW_MS;
+  const maxEntries = options?.maxEntries ?? DEFAULT_DEDUP_MAX_ENTRIES;
+  const inFlight = new Set<string>();
+  const succeeded = new Map<string, number>();
+
+  const sweepExpired = (nowMs: number) => {
+    for (const [k, timestamp] of succeeded.entries()) {
+      if (nowMs - timestamp >= windowMs) {
+        succeeded.delete(k);
+      }
+    }
+  };
+
+  return {
+    tryAcquire(keys: string[], nowMs: number = Date.now()): boolean {
+      const normalizedKeys = keys.filter((k) => k.length > 0);
+      if (normalizedKeys.length === 0) return true;
+
+      for (const key of normalizedKeys) {
+        if (inFlight.has(key)) {
+          return false;
+        }
+        const committedAt = succeeded.get(key);
+        if (committedAt !== undefined) {
+          if (nowMs - committedAt < windowMs) {
+            return false;
+          }
+          succeeded.delete(key);
+        }
+      }
+
+      for (const key of normalizedKeys) {
+        inFlight.add(key);
+      }
+      return true;
+    },
+
+    commitSuccess(keys: string[], nowMs: number = Date.now()): void {
+      const normalizedKeys = keys.filter((k) => k.length > 0);
+      for (const key of normalizedKeys) {
+        inFlight.delete(key);
+      }
+
+      if (succeeded.size >= maxEntries) {
+        sweepExpired(nowMs);
+      }
+
+      for (const key of normalizedKeys) {
+        if (!succeeded.has(key) && succeeded.size >= maxEntries) {
+          const oldestKey = succeeded.keys().next().value;
+          if (oldestKey !== undefined) {
+            succeeded.delete(oldestKey);
+          }
+        }
+        succeeded.set(key, nowMs);
+      }
+    },
+
+    release(keys: string[]): void {
+      for (const key of keys) {
+        inFlight.delete(key);
+      }
+    },
+
+    reset(): void {
+      inFlight.clear();
+      succeeded.clear();
     },
   };
 }

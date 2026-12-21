@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Search, RotateCcw } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Search, RotateCcw, ArrowRight } from 'lucide-react';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { getRouteMetaByPath } from '../lib/routeMeta';
 import { buildBreadcrumbSchema } from '../lib/seo';
@@ -184,6 +184,45 @@ export const Projects: React.FC = () => {
               ))}
             </div>
           )}
+
+          {/* Contextual internal navigation */}
+          <div className="mt-12 rounded-lg border border-white/10 bg-[#111318] p-6 sm:p-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-1">
+              <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#18C4A8]">
+                Related Resources
+              </p>
+              <p className="text-sm text-[#A6ADBB]">
+                Explore how these architectures connect to campaign management, tracking, and pricing.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+              <Link
+                to="/services#google-ads"
+                className="text-[#F4F5F7] hover:text-[#18C4A8] transition-colors"
+              >
+                Google Ads Services
+              </Link>
+              <Link
+                to="/services#analytics-tracking"
+                className="text-[#F4F5F7] hover:text-[#18C4A8] transition-colors"
+              >
+                GA4 &amp; GTM Tracking
+              </Link>
+              <Link
+                to="/faq"
+                className="text-[#F4F5F7] hover:text-[#18C4A8] transition-colors"
+              >
+                FAQs
+              </Link>
+              <Link
+                to="/contact"
+                className="inline-flex items-center gap-1.5 text-[#18C4A8] hover:text-[#F4F5F7] transition-colors"
+              >
+                <span>Request a Review</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 

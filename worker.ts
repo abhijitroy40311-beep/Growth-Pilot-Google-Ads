@@ -11,9 +11,12 @@ import {
 import {
   MAX_CONTACT_BODY_BYTES,
   buildStrictCorsHeaders,
+  buildSubmissionDedupKeys,
   createRateLimiter,
+  createSubmissionDeduplicator,
   extractClientIp,
   isAllowedOrigin,
+  resolveRuntimeOrigins,
 } from './src/lib/apiSecurity.js';
 
 export interface WorkerAssetsBinding {
@@ -31,11 +34,7 @@ export interface WorkerEnv {
   EMAILJS_TEMPLATE_ID?: string;
   EMAILJS_PUBLIC_KEY?: string;
   EMAILJS_PRIVATE_KEY?: string;
-  CONTACT_EMAIL?: string;
   APP_URL?: string;
-  VITE_EMAILJS_SERVICE_ID?: string;
-  VITE_EMAILJS_TEMPLATE_ID?: string;
-  VITE_EMAILJS_PUBLIC_KEY?: string;
   VITE_CONTACT_EMAIL?: string;
   VITE_APP_URL?: string;
   [key: string]: unknown;
@@ -50,6 +49,7 @@ const ROUTE_REDIRECTS: Record<string, string> = {
 };
 
 const fallbackIsolateRateLimiter = createRateLimiter();
+const submissionDeduplicator = createSubmissionDeduplicator();
 
 function extractStringEnv(env: WorkerEnv): Record<string, string | undefined> {
   const result: Record<string, string | undefined> = {};
@@ -158,21 +158,44 @@ export default {
       }
 
       const emailConfig = readEmailJsServerConfig(stringEnv);
+      const missing: string[] = [];
+      if (!emailConfig.serviceId) missing.push('EMAILJS_SERVICE_ID');
+      if (!emailConfig.templateId) missing.push('EMAILJS_TEMPLATE_ID');
+      if (!emailConfig.publicKey) missing.push('EMAILJS_PUBLIC_KEY');
+
+      const configured = missing.length === 0;
+      const healthStatus = configured ? 200 : 503;
+
+      if (request.method === 'HEAD') {
+        return new Response(null, {
+          status: healthStatus,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            'Referrer-Policy': 'strict-origin-when-cross-origin',
+            ...corsHeaders,
+          },
+        });
+      }
+
       return jsonResponse(
         {
-          status: 'ok',
+          status: configured ? 'ok' : 'degraded',
+          application: 'ok',
+          api: 'ok',
           service: 'GrowthPilot Cloudflare Worker API',
           timestamp: new Date().toISOString(),
           emailjs: {
-            serviceId: emailConfig.serviceId,
-            templateId: emailConfig.templateId,
-            configured: Boolean(
-              emailConfig.serviceId && emailConfig.templateId && emailConfig.publicKey
-            ),
+            configured,
+            serviceIdConfigured: Boolean(emailConfig.serviceId),
+            templateIdConfigured: Boolean(emailConfig.templateId),
+            publicKeyConfigured: Boolean(emailConfig.publicKey),
             privateKeyConfigured: Boolean(emailConfig.privateKey),
+            missing,
           },
         },
-        200,
+        healthStatus,
         corsHeaders
       );
     }
@@ -264,47 +287,122 @@ export default {
         );
       }
 
-      const inquiryId = normalizeClientInquiryId(body.inquiryId);
-      const submittedAt = normalizeSubmittedAt(body.submittedAt);
-
-      const emailConfig = readEmailJsServerConfig(stringEnv);
-      const templateParams = buildEmailJsTemplateParams(
-        validation.sanitized,
-        inquiryId,
-        submittedAt,
-        emailConfig.recipientEmail
-      );
-
-      const origin = stringEnv.APP_URL || stringEnv.VITE_APP_URL || url.origin;
-      const dispatchResult = await dispatchEmailJsRest({
-        config: emailConfig,
-        templateParams,
-        origin,
+      const dedupKeys = buildSubmissionDedupKeys({
+        rawInquiryId: body.inquiryId,
+        clientIp,
+        email: validation.sanitized.email,
+        serviceOfInterest: validation.sanitized.serviceOfInterest,
+        projectGoals: validation.sanitized.projectGoals,
       });
 
-      const statusCode = dispatchResult.sent ? 201 : 502;
-      return jsonResponse(
-        {
-          ok: dispatchResult.sent,
+      if (!submissionDeduplicator.tryAcquire(dedupKeys)) {
+        return jsonResponse(
+          {
+            ok: false,
+            message:
+              'A matching inquiry was already submitted or is currently being processed. Please wait a moment before trying again.',
+          },
+          409,
+          corsHeaders
+        );
+      }
+
+      let committed = false;
+      try {
+        const inquiryId = normalizeClientInquiryId(body.inquiryId);
+        const submittedAt = normalizeSubmittedAt(body.submittedAt);
+
+        const emailConfig = readEmailJsServerConfig(stringEnv);
+        const templateParams = buildEmailJsTemplateParams(
+          validation.sanitized,
           inquiryId,
           submittedAt,
-          emailjsServiceId: emailConfig.serviceId,
-          emailjsTemplateId: emailConfig.templateId,
-          emailDispatched: dispatchResult.sent,
-          emailError: dispatchResult.err,
-          message: dispatchResult.sent
-            ? "Your project inquiry has been received successfully. Thank you for contacting GrowthPilot. We'll review your requirements and get back to you within 1–2 business days."
-            : 'We could not deliver your inquiry email automatically right now. Please use WhatsApp or your Email App below to send your brief directly.',
-          summary: {
-            name: validation.sanitized.name,
-            businessName: validation.sanitized.businessName,
-            email: validation.sanitized.email,
-            serviceOfInterest: validation.sanitized.serviceOfInterest,
+          emailConfig.recipientEmail
+        );
+
+        const { outboundOrigin } = resolveRuntimeOrigins({
+          env: stringEnv,
+          defaultOrigin: url.origin,
+        });
+        const dispatchResult = await dispatchEmailJsRest({
+          config: emailConfig,
+          templateParams,
+          origin: outboundOrigin,
+        });
+
+        const summary = {
+          name: validation.sanitized.name,
+          businessName: validation.sanitized.businessName,
+          email: validation.sanitized.email,
+          serviceOfInterest: validation.sanitized.serviceOfInterest,
+        };
+
+        if (dispatchResult.sent) {
+          submissionDeduplicator.commitSuccess(dedupKeys);
+          committed = true;
+          return jsonResponse(
+            {
+              ok: true,
+              inquiryId,
+              submittedAt,
+              emailDispatched: true,
+              emailError: null,
+              message:
+                "Your project inquiry has been received successfully. Thank you for contacting GrowthPilot. We'll review your requirements and get back to you within 1–2 business days.",
+              summary,
+            },
+            201,
+            corsHeaders
+          );
+        }
+
+        if (dispatchResult.statusCode === 429) {
+          return jsonResponse(
+            {
+              ok: false,
+              inquiryId,
+              submittedAt,
+              emailDispatched: false,
+              emailError: dispatchResult.err,
+              message:
+                'Our email service is temporarily busy. Please wait a few seconds and try again, or use WhatsApp or your Email App below to send your brief directly.',
+              summary,
+            },
+            429,
+            corsHeaders,
+            { 'Retry-After': String(dispatchResult.retryAfterSeconds ?? 5) }
+          );
+        }
+
+        return jsonResponse(
+          {
+            ok: false,
+            inquiryId,
+            submittedAt,
+            emailDispatched: false,
+            emailError: dispatchResult.err,
+            message:
+              'We could not deliver your inquiry email automatically right now. Please use WhatsApp or your Email App below to send your brief directly.',
+            summary,
           },
-        },
-        statusCode,
-        corsHeaders
-      );
+          502,
+          corsHeaders
+        );
+      } catch {
+        return jsonResponse(
+          {
+            ok: false,
+            message:
+              'An unexpected server error occurred while processing your inquiry. Please try again or use WhatsApp below.',
+          },
+          500,
+          corsHeaders
+        );
+      } finally {
+        if (!committed) {
+          submissionDeduplicator.release(dedupKeys);
+        }
+      }
     }
 
     if (env.ASSETS) {

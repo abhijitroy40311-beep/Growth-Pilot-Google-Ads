@@ -7,16 +7,8 @@ export interface SiteConfig {
     emblemSvg: string;
     arrowSvg: string;
     faviconSvg: string;
-    emblemTransparentPng: string;
-    lockupTransparentPng: string;
-    logoTransparentPng: string;
-    wordmarkTransparentPng: string;
+    ogImagePng: string;
     fullOriginalPng: string;
-  };
-  emailjs: {
-    serviceId: string;
-    templateId: string;
-    publicKey: string;
   };
   contact: {
     /**
@@ -63,16 +55,8 @@ export const siteConfig: SiteConfig = {
     emblemSvg: '/assets/aistudio/growthpilot-emblem_d5dbc453.svg',
     arrowSvg: '/assets/aistudio/growthpilot-arrow_46f22e63.svg',
     faviconSvg: '/assets/aistudio/favicon_130b28cb.svg',
-    emblemTransparentPng: '/assets/aistudio/growthpilot-emblem-transparent_37ade5e6.png',
-    lockupTransparentPng: '/assets/aistudio/growthpilot-lockup-transparent_9fdbc0ee.png',
-    logoTransparentPng: '/assets/aistudio/growthpilot-logo-transparent_014201d5.png',
-    wordmarkTransparentPng: '/assets/aistudio/growthpilot-wordmark-transparent_5785379e.png',
+    ogImagePng: '/assets/og-growthpilot-1200x630.png',
     fullOriginalPng: '/assets/aistudio/GrowthPilot__Navigate_Growth_with_Intelligence_00a6f627_00a6f627.png',
-  },
-  emailjs: {
-    serviceId: cleanEnv(metaEnv.VITE_EMAILJS_SERVICE_ID, '') || '',
-    templateId: cleanEnv(metaEnv.VITE_EMAILJS_TEMPLATE_ID, '') || '',
-    publicKey: cleanEnv(metaEnv.VITE_EMAILJS_PUBLIC_KEY, '') || '',
   },
   contact: {
     // Verified channels configured via .env

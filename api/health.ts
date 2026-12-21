@@ -45,28 +45,44 @@ export default function handler(
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.statusCode = 405;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
     res.end(JSON.stringify({ ok: false, message: 'Method Not Allowed' }));
     return;
   }
 
   const emailConfig = readEmailJsServerConfig();
+  const missing: string[] = [];
+  if (!emailConfig.serviceId) missing.push('EMAILJS_SERVICE_ID');
+  if (!emailConfig.templateId) missing.push('EMAILJS_TEMPLATE_ID');
+  if (!emailConfig.publicKey) missing.push('EMAILJS_PUBLIC_KEY');
+
+  const configured = missing.length === 0;
+  const healthStatus = configured ? 200 : 503;
+
+  res.statusCode = healthStatus;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
 
   const payload = {
-    status: 'ok',
+    status: configured ? 'ok' : 'degraded',
+    application: 'ok',
+    api: 'ok',
     service: 'GrowthPilot Serverless API',
     timestamp: new Date().toISOString(),
     emailjs: {
-      serviceId: emailConfig.serviceId,
-      templateId: emailConfig.templateId,
-      configured: Boolean(
-        emailConfig.serviceId && emailConfig.templateId && emailConfig.publicKey
-      ),
+      configured,
+      serviceIdConfigured: Boolean(emailConfig.serviceId),
+      templateIdConfigured: Boolean(emailConfig.templateId),
+      publicKeyConfigured: Boolean(emailConfig.publicKey),
       privateKeyConfigured: Boolean(emailConfig.privateKey),
+      missing,
     },
   };
 
-  res.statusCode = 200;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(payload));
 }

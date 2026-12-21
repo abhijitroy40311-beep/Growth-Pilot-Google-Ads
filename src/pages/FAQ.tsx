@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search, ArrowRight } from 'lucide-react';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { getRouteMetaByPath } from '../lib/routeMeta';
-import { buildBreadcrumbSchema } from '../lib/seo';
+import { buildFaqStructuredData } from '../lib/seo';
 import { faqsData, faqCategories, FAQCategory } from '../data/faqs';
 import { filterFAQs } from '../lib/filterLogic';
 import { FAQAccordion } from '../components/ui/FAQAccordion';
@@ -19,24 +19,7 @@ export const FAQ: React.FC = () => {
     title: meta.title,
     description: meta.description,
     path: '/faq',
-    structuredData: [
-      buildBreadcrumbSchema([
-        { name: 'Home', path: '/' },
-        { name: 'FAQs', path: '/faq' },
-      ]),
-      {
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: faqsData.map((faq) => ({
-          '@type': 'Question',
-          name: faq.question,
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: faq.answer,
-          },
-        })),
-      },
-    ],
+    structuredData: buildFaqStructuredData(),
   });
 
   const filteredFaqs = filterFAQs(faqsData, selectedCategory, searchQuery);
@@ -113,7 +96,15 @@ export const FAQ: React.FC = () => {
                 Have a specific question about your account or website?
               </h2>
               <p className="mt-1 text-sm text-[#A6ADBB]">
-                Share what you are planning and I will give you a straightforward answer.
+                Share what you are planning and I will give you a straightforward answer, or explore{' '}
+                <Link to="/services" className="text-[#18C4A8] underline underline-offset-4 hover:text-[#F4F5F7]">
+                  services
+                </Link>{' '}
+                and{' '}
+                <Link to="/projects" className="text-[#18C4A8] underline underline-offset-4 hover:text-[#F4F5F7]">
+                  reference blueprints
+                </Link>
+                .
               </p>
             </div>
             <Link

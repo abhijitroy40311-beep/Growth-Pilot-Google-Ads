@@ -1,0 +1,124 @@
+name: GrowthPilot SEO Automation
+
+on:
+  pull_request:
+    branches:
+      - main
+  schedule:
+    # Every Monday at 06:00 UTC.
+    # Remains dormant until repository variable ENABLE_SEO_MONITORING=true is set.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  pr-validation:
+    name: PR Technical SEO Validation
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check (app)
+        run: npm run lint
+
+      - name: TypeScript check (API)
+        run: npx tsc --noEmit -p api/tsconfig.json
+
+      - name: Run unit and acceptance tests
+        run: npm test
+
+      - name: Run production build and static prerender
+        run: npm run build
+
+      - name: Validate dist sitemap, metadata, JSON-LD, and internal links
+        run: node scripts/seo/validate-dist.mjs --out-dir seo-artifacts
+
+      - name: Upload PR validation report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-pr-validation
+          path: seo-artifacts/dist-validation.json
+          retention-days: 14
+
+  weekly-monitoring:
+    name: Weekly Live SEO, Lighthouse & GSC Monitoring
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.ENABLE_SEO_MONITORING == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 25
+    env:
+      SEO_SITE_URL: https://growthpilot-google-ads.agancy.workers.dev
+      GSC_PROPERTY_URL: ${{ vars.GSC_PROPERTY_URL || 'https://growthpilot-google-ads.agancy.workers.dev/' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Playwright Chromium for raw-vs-rendered diff
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+
+      - name: Crawl sitemap URLs (raw vs JS-rendered)
+        run: node scripts/seo/crawl-site.mjs --site-url "$SEO_SITE_URL" --out-dir seo-artifacts
+
+      - name: Authenticate to Google Cloud via OIDC (optional)
+        id: gcp_auth
+        if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_SERVICE_ACCOUNT_EMAIL != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT_EMAIL }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/webmasters.readonly
+
+      - name: Fetch Google Search Console data (read-only, graceful fallback)
+        env:
+          GSC_ACCESS_TOKEN: ${{ steps.gcp_auth.outputs.access_token }}
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/seo/fetch-gsc.mjs --out-dir seo-artifacts
+
+      - name: Run mobile Lighthouse lab diagnostics
+        continue-on-error: true
+        run: npx --yes @lhci/cli@0.15.x autorun --config=scripts/seo/lighthouserc.json
+
+      - name: Generate SEO_REPORT.md and seo-report.json
+        run: node scripts/seo/generate-report.mjs --out-dir seo-artifacts
+
+      - name: Upload weekly SEO report artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-weekly-report-${{ github.run_id }}
+          path: |
+            seo-artifacts/SEO_REPORT.md
+            seo-artifacts/seo-report.json
+            seo-artifacts/crawl-report.json
+            seo-artifacts/gsc-report.json
+            seo-artifacts/lighthouse/
+          retention-days: 30
