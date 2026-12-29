@@ -219,7 +219,7 @@ export const Footer: React.FC = () => {
             <span className="hidden sm:inline">·</span>{' '}
             <span className="block sm:inline text-[#A6ADBB]">{siteConfig.tagline}</span>
           </p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <Link
               to="/privacy-policy"
               onClick={() => handleFooterLinkClick('/privacy-policy')}
@@ -243,6 +243,14 @@ export const Footer: React.FC = () => {
             >
               FAQs
             </Link>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('gp:open-cookie-settings'))}
+              className="cursor-pointer hover:text-[#F4F5F7] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
+            >
+              Cookie Settings
+            </button>
           </div>
         </div>
       </div>

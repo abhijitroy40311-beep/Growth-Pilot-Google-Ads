@@ -16,6 +16,7 @@ import { Footer } from './components/layout/Footer';
 import { ScrollProgressIndicator } from './components/animation/ScrollProgressIndicator';
 import { BackToTopButton } from './components/animation/BackToTopButton';
 import { WhatsAppFloatingButton } from './components/ui/WhatsAppFloatingButton';
+import { CookieConsentBanner } from './components/ui/CookieConsentBanner';
 import { PageTransition } from './components/animation/PageTransition';
 
 import Home from './pages/Home';
@@ -72,6 +73,7 @@ export function AppRoutes() {
         <Footer />
         <BackToTopButton />
         <WhatsAppFloatingButton />
+        <CookieConsentBanner />
       </div>
     </ErrorBoundary>
   );

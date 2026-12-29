@@ -20,20 +20,37 @@
     fetchpriority="high" />
   <link rel="icon" type="image/svg+xml" href="/assets/aistudio/favicon_130b28cb.svg" />
 
-  <!-- Google Tag Manager (Standard Loader preserving GTM-KMJQP2JT) -->
+  <!-- Google Consent Mode v2 (Default Denied) & Environment-Driven GTM Loader -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag() { window.dataLayer.push(arguments); }
-    (function (w, d, s, l, i) {
-      w[l] = w[l] || [];
-      w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-      var f = d.getElementsByTagName(s)[0],
-        j = d.createElement(s),
-        dl = l !== 'dataLayer' ? '&l=' + l : '';
-      j.async = true;
-      j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
-      f.parentNode.insertBefore(j, f);
-    })(window, document, 'script', 'dataLayer', 'GTM-KMJQP2JT');
+    gtag('consent', 'default', {
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      wait_for_update: 500
+    });
+    window.__gpGtmLoaded = false;
+    window.__gpGtmContainerId = '';
+    window.__gpLoadGtm = function (containerId) {
+      if (window.__gpGtmLoaded) return true;
+      var id = typeof containerId === 'string' ? containerId.trim() : '';
+      if (!/^GTM-[A-Z0-9]{4,}$/.test(id)) return false;
+      window.__gpGtmLoaded = true;
+      window.__gpGtmContainerId = id;
+      (function (w, d, s, l, i) {
+        w[l] = w[l] || [];
+        w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+        var f = d.getElementsByTagName(s)[0],
+          j = d.createElement(s),
+          dl = l !== 'dataLayer' ? '&l=' + l : '';
+        j.async = true;
+        j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+        f.parentNode.insertBefore(j, f);
+      })(window, document, 'script', 'dataLayer', id);
+      return true;
+    };
   </script>
 
   <!-- OpenGraph -->
@@ -158,11 +175,7 @@
 
 <body
   class="bg-[#090A0D] text-[#F4F5F7] antialiased selection:bg-[#18C4A8]/25 selection:text-[#F4F5F7] overflow-x-hidden">
-  <!-- Google Tag Manager (noscript) -->
-  <noscript>
-    <iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KMJQP2JT" height="0" width="0"
-      style="display:none;visibility:hidden"></iframe>
-  </noscript>
+  <!-- Unconditional GTM noscript iframe removed so non-essential tags cannot load without consent. -->
 
   <div id="root"></div>
   <script type="module" src="/src/main.tsx"></script>

@@ -18,7 +18,21 @@ import {
   calculateScrollTargetY,
 } from './scrollLogic';
 import { buildCanonicalUrl, buildBreadcrumbSchema } from './seo';
-import { shouldTrackLeadSubmission } from './analytics';
+import { shouldTrackLeadSubmission, trackConversionEvent } from './analytics';
+import {
+  CONSENT_STORAGE_KEY,
+  buildConsentPreferences,
+  hasOptionalConsent,
+  readStoredConsent,
+  toGoogleConsentState,
+} from './consent';
+import {
+  GA4_EVENT_NAMES,
+  isValidGa4MeasurementId,
+  isValidGtmContainerId,
+  resolveTrackingConfig,
+  sanitizeEventParams,
+} from './trackingConfig';
 import { CANONICAL_ROUTE_META } from './routeMeta';
 import { readEmailJsServerConfig, dispatchEmailJsRest } from './emailjsServer';
 import {
@@ -138,7 +152,7 @@ test('filterProjects filters by category and search query accurately', () => {
 
 test('filterFAQs filters by category and search query accurately', () => {
   const all = filterFAQs(faqsData, 'All');
-  assert.equal(all.length, 10);
+  assert.equal(all.length, 21);
 
   const adsFaqs = filterFAQs(faqsData, 'All', 'Google Ads');
   assert.ok(adsFaqs.length >= 1);
@@ -1405,4 +1419,216 @@ test('workerHandler & contactHandler enforce TEST 2-5 (400), TEST 6 (502/429), T
       }
     }
   }
+});
+
+test('readStoredConsent validates schema strictly and rejects malformed values', () => {
+  assert.equal(readStoredConsent(null), null);
+  assert.equal(readStoredConsent(''), null);
+  assert.equal(readStoredConsent('{not-json'), null);
+  assert.equal(
+    readStoredConsent(
+      JSON.stringify({
+        version: 2,
+        necessary: true,
+        analytics: true,
+        advertising: true,
+        updatedAt: '2026-12-29T00:00:00.000Z',
+      })
+    ),
+    null
+  );
+  assert.equal(
+    readStoredConsent(
+      JSON.stringify({
+        version: 1,
+        necessary: false,
+        analytics: true,
+        advertising: true,
+        updatedAt: '2026-12-29T00:00:00.000Z',
+      })
+    ),
+    null
+  );
+
+  const valid = buildConsentPreferences(true, false, '2026-12-29T00:00:00.000Z');
+  assert.deepEqual(readStoredConsent(JSON.stringify(valid)), valid);
+});
+
+test('toGoogleConsentState and hasOptionalConsent map all four consent combinations accurately', () => {
+  assert.equal(hasOptionalConsent(null), false);
+  assert.deepEqual(toGoogleConsentState(null), {
+    analytics_storage: 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+  });
+
+  const none = buildConsentPreferences(false, false);
+  assert.equal(hasOptionalConsent(none), false);
+  assert.deepEqual(toGoogleConsentState(none), {
+    analytics_storage: 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+  });
+
+  const analyticsOnly = buildConsentPreferences(true, false);
+  assert.equal(hasOptionalConsent(analyticsOnly), true);
+  assert.deepEqual(toGoogleConsentState(analyticsOnly), {
+    analytics_storage: 'granted',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+  });
+
+  const adsOnly = buildConsentPreferences(false, true);
+  assert.equal(hasOptionalConsent(adsOnly), true);
+  assert.deepEqual(toGoogleConsentState(adsOnly), {
+    analytics_storage: 'denied',
+    ad_storage: 'granted',
+    ad_user_data: 'granted',
+    ad_personalization: 'granted',
+  });
+
+  const all = buildConsentPreferences(true, true);
+  assert.equal(hasOptionalConsent(all), true);
+  assert.deepEqual(toGoogleConsentState(all), {
+    analytics_storage: 'granted',
+    ad_storage: 'granted',
+    ad_user_data: 'granted',
+    ad_personalization: 'granted',
+  });
+});
+
+test('trackConversionEvent blocks pre-consent and rejected-consent events without queueing for replay', () => {
+  const originalWindow = (globalThis as { window?: unknown }).window;
+  const store = new Map<string, string>();
+  const dataLayer: Record<string, unknown>[] = [];
+  const gtagCalls: unknown[][] = [];
+
+  (globalThis as { window?: unknown }).window = {
+    location: { pathname: '/contact' },
+    dataLayer,
+    gtag: (...args: unknown[]) => {
+      gtagCalls.push(args);
+    },
+    localStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    },
+  };
+
+  try {
+    // 1. No choice yet -> blocked
+    assert.equal(
+      trackConversionEvent('generate_lead', { inquiry_id: 'GP-CONSENT-TEST-1' }),
+      false
+    );
+    assert.equal(trackConversionEvent('phone_click'), false);
+    assert.equal(dataLayer.length, 0);
+    assert.equal(gtagCalls.length, 0);
+
+    // 2. Rejected non-essential -> blocked
+    store.set(CONSENT_STORAGE_KEY, JSON.stringify(buildConsentPreferences(false, false)));
+    assert.equal(
+      trackConversionEvent('generate_lead', { inquiry_id: 'GP-CONSENT-TEST-1' }),
+      false
+    );
+    assert.equal(trackConversionEvent('whatsapp_click'), false);
+    assert.equal(dataLayer.length, 0);
+    assert.equal(gtagCalls.length, 0);
+
+    // 2b. Advertising-only consent (analytics denied) -> analytics events still blocked
+    store.set(CONSENT_STORAGE_KEY, JSON.stringify(buildConsentPreferences(false, true)));
+    assert.equal(
+      trackConversionEvent('generate_lead', { inquiry_id: 'GP-CONSENT-TEST-1' }),
+      false
+    );
+    assert.equal(trackConversionEvent('email_click'), false);
+    assert.equal(dataLayer.length, 0);
+    assert.equal(gtagCalls.length, 0);
+
+    // 3. Later granted -> previous inquiryId was NOT queued and does NOT replay automatically,
+    //    and a fresh call with the same ID can fire once (never duplicated).
+    store.set(CONSENT_STORAGE_KEY, JSON.stringify(buildConsentPreferences(true, false)));
+    assert.equal(dataLayer.length, 0);
+
+    assert.equal(
+      trackConversionEvent('generate_lead', {
+        inquiry_id: 'GP-CONSENT-TEST-1',
+        service_of_interest: 'Google Ads Management',
+      }),
+      true
+    );
+    assert.equal(dataLayer.length, 1);
+    assert.equal(dataLayer[0].event, 'generate_lead');
+    // GTM-first architecture: events push once to dataLayer, never duplicated via gtag('event')
+    assert.equal(gtagCalls.length, 0);
+
+    // Duplicate lead ID is still blocked
+    assert.equal(
+      trackConversionEvent('generate_lead', { inquiry_id: 'GP-CONSENT-TEST-1' }),
+      false
+    );
+    assert.equal(dataLayer.length, 1);
+  } finally {
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  }
+});
+
+test('trackingConfig validates GTM/GA4 IDs strictly and strips PII keys from event payloads', () => {
+  assert.equal(isValidGtmContainerId(''), false);
+  assert.equal(isValidGtmContainerId('CONTAINER_ID'), false);
+  assert.equal(isValidGtmContainerId('GTM-AB12CD'), true);
+  assert.equal(isValidGa4MeasurementId(''), false);
+  assert.equal(isValidGa4MeasurementId('MEASUREMENT_ID'), false);
+  assert.equal(isValidGa4MeasurementId('G-AB12CD34EF'), true);
+
+  const defaultCfg = resolveTrackingConfig({});
+  assert.equal(defaultCfg.isGtmConfigured, true);
+  assert.equal(defaultCfg.isGa4Configured, true);
+  assert.equal(defaultCfg.gtmContainerId, 'GTM-P4L6CBRS');
+  assert.equal(defaultCfg.ga4MeasurementId, 'G-WJ9SXQ6J0D');
+
+  const populatedCfg = resolveTrackingConfig({
+    VITE_GTM_CONTAINER_ID: 'GTM-NEW1234',
+    VITE_GA4_MEASUREMENT_ID: 'G-NEW123456',
+  });
+  assert.equal(populatedCfg.isGtmConfigured, true);
+  assert.equal(populatedCfg.isGa4Configured, true);
+  assert.equal(populatedCfg.gtmContainerId, 'GTM-NEW1234');
+  assert.equal(populatedCfg.ga4MeasurementId, 'G-NEW123456');
+
+  const safe = sanitizeEventParams({
+    event_category: 'lead',
+    inquiry_id: 'GP-SAFE-01',
+    name: 'Alice Secret',
+    email: 'alice@example.com',
+    phone: '+91 9999999999',
+    message: 'Confidential message',
+    projectGoals: 'Secret goals',
+    service_of_interest: 'Google Ads Management',
+  });
+  assert.equal(safe.inquiry_id, 'GP-SAFE-01');
+  assert.equal(safe.service_of_interest, 'Google Ads Management');
+  assert.equal('name' in safe, false);
+  assert.equal('email' in safe, false);
+  assert.equal('phone' in safe, false);
+  assert.equal('message' in safe, false);
+  assert.equal('projectGoals' in safe, false);
+
+  assert.equal(GA4_EVENT_NAMES.generateLead, 'generate_lead');
+  assert.equal(GA4_EVENT_NAMES.phoneClick, 'phone_click');
+  assert.equal(GA4_EVENT_NAMES.whatsappClick, 'whatsapp_click');
+  assert.equal(GA4_EVENT_NAMES.emailClick, 'email_click');
+  assert.equal(GA4_EVENT_NAMES.appointmentInquiryClick, 'appointment_inquiry_click');
 });

@@ -35,6 +35,9 @@ export const FAQ: React.FC = () => {
           <p className="max-w-[60ch] text-base sm:text-lg text-[#A6ADBB] leading-relaxed">
             Straightforward information on how Google Ads campaigns, conversion-focused websites, GA4 measurement, and pricing engagements work.
           </p>
+          <p className="font-mono text-xs text-[#8890A0]">
+            Last updated: December 29, 2026
+          </p>
 
           <div className="pt-4 space-y-4">
             <div className="relative">
