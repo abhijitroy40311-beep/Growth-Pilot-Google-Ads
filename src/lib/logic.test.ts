@@ -336,10 +336,10 @@ test('dispatchEmailJsRest reports genuine success/failure without false 450ms ti
     origin: 'https://growthpilot-google-ads.agancy.workers.dev',
   });
   assert.equal(missingRes.sent, false);
-  assert.ok(missingRes.err?.includes('incomplete'));
-  assert.ok(missingRes.err?.includes('EMAILJS_SERVICE_ID'));
-  assert.ok(missingRes.err?.includes('EMAILJS_TEMPLATE_ID'));
-  assert.ok(missingRes.err?.includes('EMAILJS_PUBLIC_KEY'));
+  assert.ok(missingRes.err?.includes('temporarily unavailable'));
+  assert.equal(missingRes.err?.includes('EMAILJS_SERVICE_ID'), false);
+  assert.equal(missingRes.err?.includes('EMAILJS_TEMPLATE_ID'), false);
+  assert.equal(missingRes.err?.includes('EMAILJS_PUBLIC_KEY'), false);
 
   // Slow (>500ms) genuine failure must return sent: false with EmailJS error
   const failRes = await dispatchEmailJsRest({
@@ -494,7 +494,8 @@ test('Cloudflare workerHandler serves /api/health, /api/contact, 301 redirects, 
   };
   assert.equal(missingEnvJson.ok, false);
   assert.equal(missingEnvJson.emailDispatched, false);
-  assert.ok(missingEnvJson.emailError.includes('EMAILJS_SERVICE_ID'));
+  assert.equal(missingEnvJson.emailError.includes('EMAILJS_SERVICE_ID'), false);
+  assert.ok(missingEnvJson.emailError.includes('temporarily unavailable'));
 
   const redirectRes = await workerHandler.fetch(
     new Request('https://growthpilot-google-ads.agancy.workers.dev/work/'),

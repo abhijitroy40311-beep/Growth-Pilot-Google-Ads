@@ -81,9 +81,12 @@ export async function dispatchEmailJsRest({
   if (!config.publicKey) missingFields.push('EMAILJS_PUBLIC_KEY');
 
   if (missingFields.length > 0) {
+    console.error('[emailjs] Server configuration is incomplete', {
+      missingFields,
+    });
     return {
       sent: false,
-      err: `EmailJS server configuration is incomplete (missing ${missingFields.join(', ')}).`,
+      err: 'Email delivery service is temporarily unavailable.',
     };
   }
 
