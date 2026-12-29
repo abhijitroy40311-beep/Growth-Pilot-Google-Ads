@@ -5,6 +5,7 @@ import { AnimatedContent } from '../animation/AnimatedContent';
 import { DotGrid } from '../animation/DotGrid';
 import { EditorialSectionHeader } from '../ui/EditorialPrimitives';
 
+
 const trackingArchitecture = [
   {
     code: '01',
