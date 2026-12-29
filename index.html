@@ -20,7 +20,8 @@
     fetchpriority="high" />
   <link rel="icon" type="image/svg+xml" href="/assets/aistudio/favicon_130b28cb.svg" />
 
-  <!-- Google Consent Mode v2 (Default Denied) & Environment-Driven GTM Loader -->
+  <!-- Google Consent Mode v2 (Default Denied) & Consent-Gated GTM Loader (GTM-P4L6CBRS) -->
+  <!-- Note: GA4 (G-WJ9SXQ6J0D) runs through the published Google Tag inside GTM-P4L6CBRS -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag() { window.dataLayer.push(arguments); }
@@ -32,10 +33,12 @@
       wait_for_update: 500
     });
     window.__gpGtmLoaded = false;
-    window.__gpGtmContainerId = '';
+    window.__gpGtmContainerId = 'GTM-P4L6CBRS';
     window.__gpLoadGtm = function (containerId) {
       if (window.__gpGtmLoaded) return true;
-      var id = typeof containerId === 'string' ? containerId.trim() : '';
+      var id = typeof containerId === 'string' && containerId.trim()
+        ? containerId.trim()
+        : 'GTM-P4L6CBRS';
       if (!/^GTM-[A-Z0-9]{4,}$/.test(id)) return false;
       window.__gpGtmLoaded = true;
       window.__gpGtmContainerId = id;
@@ -51,6 +54,24 @@
       })(window, document, 'script', 'dataLayer', id);
       return true;
     };
+    (function () {
+      try {
+        var raw = window.localStorage.getItem('gp_cookie_consent_v1');
+        if (!raw) return;
+        var p = JSON.parse(raw);
+        if (!p || p.version !== 1 || p.necessary !== true) return;
+        if (typeof p.analytics !== 'boolean' || typeof p.advertising !== 'boolean') return;
+        if (p.analytics || p.advertising) {
+          gtag('consent', 'update', {
+            analytics_storage: p.analytics ? 'granted' : 'denied',
+            ad_storage: p.advertising ? 'granted' : 'denied',
+            ad_user_data: p.advertising ? 'granted' : 'denied',
+            ad_personalization: p.advertising ? 'granted' : 'denied'
+          });
+          window.__gpLoadGtm('GTM-P4L6CBRS');
+        }
+      } catch (e) {}
+    })();
   </script>
 
   <!-- OpenGraph -->
