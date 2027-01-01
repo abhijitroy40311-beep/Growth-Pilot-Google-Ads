@@ -304,6 +304,34 @@
   border-color: rgba(197, 162, 101, 0.45);
 }
 
+.contact-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "form"
+    "info";
+  align-items: start;
+  gap: 24px;
+}
+
+.contact-form-card {
+  grid-area: form;
+  min-width: 0;
+}
+
+.contact-info-card {
+  grid-area: info;
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .contact-layout {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    grid-template-areas: "info form";
+    gap: 40px;
+  }
+}
+
 .gp-contact-light-scope form {
   background-color: transparent !important;
   border-color: transparent !important;

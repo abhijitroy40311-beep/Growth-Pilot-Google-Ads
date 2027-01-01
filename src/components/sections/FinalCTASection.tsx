@@ -31,7 +31,7 @@ export const FinalCTASection: React.FC = () => {
             </h2>
             <p className="max-w-[54ch] text-base leading-relaxed text-[#171614]/82">
               Share your website, target locations, and goals. I review every
-              enquiry personally and respond within {siteConfig.contact.responseWindow.toLowerCase()} with honest, practical recommendations.
+              enquiry personally and respond {siteConfig.contact.responseWindow.toLowerCase()} with honest, practical recommendations.
             </p>
           </div>
 

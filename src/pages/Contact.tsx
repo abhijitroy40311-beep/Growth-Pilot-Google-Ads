@@ -51,7 +51,7 @@ export const Contact: React.FC = () => {
 
             <p className="max-w-[58ch] text-base leading-relaxed text-[#C5C0B5] sm:text-lg">
               Share your service industry, target market, and website URL. I
-              review every setup personally and reply within{' '}
+              review every setup personally and reply{' '}
               {siteConfig.contact.responseWindow.toLowerCase()} with practical
               next steps.
             </p>
@@ -59,12 +59,12 @@ export const Contact: React.FC = () => {
         </div>
       </section>
 
-      {/* White Two-Column Contact Section with Beige Form Container */}
-      <section className="bg-white py-16 text-[#171614] sm:py-24">
+      {/* White Two-Column Contact Section (Desktop: Info Left | Form Right; Mobile/Tablet: Form First) */}
+      <section className="bg-white py-12 text-[#171614] sm:py-16 lg:py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
-            {/* Left Info Column */}
-            <div className="lg:col-span-5 space-y-6">
+          <div className="contact-layout">
+            {/* Info Panel (Left on Desktop, Below Form on Tablet/Mobile) */}
+            <div className="contact-info-card space-y-6">
               <div className="rounded-sm border border-[#171614]/10 bg-[#FAF8F4] p-6 space-y-4">
                 <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#A48045]">
                   What Happens After You Submit
@@ -197,8 +197,8 @@ export const Contact: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Beige Form Container */}
-            <div className="lg:col-span-7">
+            {/* Form Panel (Right on Desktop, First on Tablet/Mobile) */}
+            <div className="contact-form-card">
               <div className="gp-contact-light-scope rounded-sm border border-[#171614]/10 bg-[#F6F2EA] p-6 shadow-[0_14px_40px_-24px_rgba(23,22,20,0.22)] sm:p-8 lg:p-10">
                 <ContactForm variant="light" />
               </div>
