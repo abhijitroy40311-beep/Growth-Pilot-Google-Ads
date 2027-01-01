@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Globe, HelpCircle, MessageCircle } from 'lucide-react';
+import { Check, Clock, Globe, HelpCircle, Mail, MessageCircle, Phone } from 'lucide-react';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { getRouteMetaByPath } from '../lib/routeMeta';
 import { siteConfig } from '../data/siteConfig';
@@ -8,8 +8,6 @@ import { buildBreadcrumbSchema } from '../lib/seo';
 import { trackConversionEvent } from '../lib/analytics';
 import { buildWhatsAppContactUrl } from '../lib/validation';
 import { ContactForm } from '../components/sections/ContactForm';
-import { AnimatedContent } from '../components/animation/AnimatedContent';
-import { EditorialEyebrow } from '../components/ui/EditorialPrimitives';
 
 export const Contact: React.FC = () => {
   const meta = getRouteMetaByPath('/contact')!;
@@ -34,87 +32,101 @@ export const Contact: React.FC = () => {
     : '';
 
   return (
-    <div className="min-h-screen bg-[#090A0D] text-[#F4F5F7]">
-      <section className="border-b border-white/10 pt-10 pb-16 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24">
+    <div className="min-h-screen bg-[#0E0E0D]">
+      {/* Dark Editorial Contact Hero */}
+      <section className="gp-charcoal-gradient pt-16 pb-14 text-[#F6F4EF] sm:pt-20 sm:pb-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-x-12 lg:gap-y-8 items-start">
-            {/* 1. Short Intro & H1 */}
-            <div className="lg:col-span-5 lg:col-start-1 lg:row-start-1 space-y-4">
-              <EditorialEyebrow label={`Direct Specialist Enquiry · ${siteConfig.tagline}`} />
-              <h1 className="text-3xl sm:text-4xl lg:text-[2.85rem] font-extrabold tracking-[-0.03em] text-[#F4F5F7] leading-[1.08]">
-                Request a Free Google Ads &amp; Tracking Review.
-              </h1>
-              <p className="max-w-[56ch] text-sm sm:text-base lg:text-lg text-[#A6ADBB] leading-relaxed">
-                Share your service industry, target market, and website URL. I review every setup personally and reply with practical next steps.
-              </p>
+          <div className="max-w-3xl space-y-5">
+            <div className="flex items-center gap-3">
+              <span className="h-px w-8 bg-[#C5A265]" aria-hidden="true" />
+              <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#C5A265]">
+                Direct Specialist Enquiry · {siteConfig.tagline}
+              </span>
             </div>
 
-            {/* 2. Contact Inquiry Form */}
-            <div className="lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2">
-              <ContactForm />
-            </div>
+            <h1 className="font-editorial text-4xl font-semibold leading-[1.06] tracking-[-0.02em] text-[#F6F4EF] sm:text-5xl lg:text-[3.5rem]">
+              Request a Free Google Ads &amp;{' '}
+              <span className="italic text-[#D4B57E]">Tracking</span> Review.
+            </h1>
 
-            {/* 3. Direct Expectations & Contact Ledger */}
-            <div className="lg:col-span-5 lg:col-start-1 lg:row-start-2 space-y-6">
-              <AnimatedContent delay={0.04} distance={10} duration={360}>
-                <div className="rounded-lg border border-white/10 bg-[#111318] p-5 sm:p-6 space-y-4">
-                <h2 className="font-mono text-xs uppercase tracking-[0.12em] text-[#18C4A8]">
+            <p className="max-w-[58ch] text-base leading-relaxed text-[#C5C0B5] sm:text-lg">
+              Share your service industry, target market, and website URL. I
+              review every setup personally and reply within{' '}
+              {siteConfig.contact.responseWindow.toLowerCase()} with practical
+              next steps.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* White Two-Column Contact Section with Beige Form Container */}
+      <section className="bg-white py-16 text-[#171614] sm:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
+            {/* Left Info Column */}
+            <div className="lg:col-span-5 space-y-6">
+              <div className="rounded-sm border border-[#171614]/10 bg-[#FAF8F4] p-6 space-y-4">
+                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#A48045]">
                   What Happens After You Submit
                 </h2>
-                <p className="text-xs sm:text-sm text-[#A6ADBB] leading-relaxed">
-                  Every enquiry goes directly to Abhijit Roy—never a sales rep, automated queue, or junior account coordinator.
+                <p className="text-sm leading-relaxed text-[#4D4942]">
+                  Every enquiry goes directly to Abhijit Roy—never a sales rep,
+                  automated queue, or junior account coordinator.
                 </p>
-                <ul className="space-y-3 text-sm text-[#A6ADBB]">
+                <ul className="space-y-3 text-sm text-[#171614]">
                   <li className="flex items-start gap-2.5">
                     <Check
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#18C4A8]"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#0F9B84]"
                       aria-hidden="true"
                     />
-                    <span className="text-[#F4F5F7]/90">
+                    <span>
                       I inspect your website, target market, Google Ads opportunity, and current GA4 / GTM tracking setup.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <Check
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#18C4A8]"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#0F9B84]"
                       aria-hidden="true"
                     />
-                    <span className="text-[#F4F5F7]/90">
+                    <span>
                       I respond ({siteConfig.contact.responseWindow.toLowerCase()}) with focused diagnostic notes or a 15-minute discovery call link.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <Check
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#18C4A8]"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#0F9B84]"
                       aria-hidden="true"
                     />
-                    <span className="text-[#F4F5F7]/90">
+                    <span>
                       You receive honest guidance on scope, ad-budget readiness, and tracking—zero lock-in contracts.
                     </span>
                   </li>
                 </ul>
               </div>
-              </AnimatedContent>
 
-              {/* Direct Contact & Timezones */}
-              <AnimatedContent delay={0.08} distance={10} duration={360}>
-              <div className="rounded-lg border border-white/10 bg-[#111318] p-5 sm:p-6 space-y-3.5 text-sm text-[#A6ADBB]">
-                <h2 className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F5F7]">
+              <div className="rounded-sm border border-[#171614]/10 bg-[#FAF8F4] p-6 space-y-4 text-sm text-[#4D4942]">
+                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#171614]">
                   Direct Contact &amp; International Hours
                 </h2>
-                <p className="flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
+
+                <p className="flex items-start gap-2.5 text-xs leading-relaxed sm:text-sm">
                   <Globe
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#18C4A8]"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#A48045]"
                     aria-hidden="true"
                   />
                   <span>
-                    Based in Kolkata, India (IST) · Serving service businesses across US, UK, Australia, Canada, Ireland, New Zealand, and India. Live calls available during AU afternoons, UK/IE workdays, and US East mornings (8:00 AM–1:30 PM EST).
+                    Based in Kolkata, India (IST) · Serving US, UK, Australia, Canada, Ireland, New Zealand, and India. Live calls available during AU afternoons, UK/IE workdays, and US East mornings.
                   </span>
                 </p>
 
+                <p className="flex items-center gap-2.5 text-xs sm:text-sm">
+                  <Clock className="h-4 w-4 shrink-0 text-[#A48045]" aria-hidden="true" />
+                  <span>Reply window: {siteConfig.contact.responseWindow}</span>
+                </p>
+
                 {siteConfig.contact.email && (
-                  <p>
-                    Email:{' '}
+                  <p className="flex items-center gap-2.5">
+                    <Mail className="h-4 w-4 shrink-0 text-[#A48045]" aria-hidden="true" />
                     <a
                       href={`mailto:${siteConfig.contact.email}`}
                       onClick={() =>
@@ -123,7 +135,7 @@ export const Contact: React.FC = () => {
                           event_label: 'contact_page_email',
                         })
                       }
-                      className="text-[#18C4A8] hover:text-[#F4F5F7] underline underline-offset-4 break-all transition-colors"
+                      className="font-medium text-[#171614] underline underline-offset-4 hover:text-[#A48045] break-all transition-colors"
                     >
                       {siteConfig.contact.email}
                     </a>
@@ -131,8 +143,8 @@ export const Contact: React.FC = () => {
                 )}
 
                 {siteConfig.contact.phone && (
-                  <p>
-                    Phone:{' '}
+                  <p className="flex items-center gap-2.5">
+                    <Phone className="h-4 w-4 shrink-0 text-[#A48045]" aria-hidden="true" />
                     <a
                       href={sanitizedPhoneHref}
                       onClick={() =>
@@ -141,7 +153,7 @@ export const Contact: React.FC = () => {
                           event_label: 'contact_page_phone',
                         })
                       }
-                      className="text-[#18C4A8] hover:text-[#F4F5F7] underline underline-offset-4 transition-colors"
+                      className="font-medium text-[#171614] underline underline-offset-4 hover:text-[#A48045] transition-colors"
                     >
                       {siteConfig.contact.phone}
                     </a>
@@ -159,27 +171,33 @@ export const Contact: React.FC = () => {
                         event_label: 'contact_page_whatsapp',
                       })
                     }
-                    className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-[#25D366]/45 bg-[#25D366]/10 px-3.5 py-2 text-xs font-semibold text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-sm bg-[#111110] px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#F6F4EF] transition-colors hover:bg-[#0F9B84]"
                   >
                     <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>Message Abhijit on WhatsApp</span>
                   </a>
                 </div>
 
-                <div className="pt-3 border-t border-white/10 flex items-center gap-2 text-xs">
-                  <HelpCircle className="h-4 w-4 text-[#18C4A8] shrink-0" aria-hidden="true" />
+                <div className="flex items-center gap-2 border-t border-[#171614]/10 pt-3 text-xs">
+                  <HelpCircle className="h-4 w-4 shrink-0 text-[#A48045]" aria-hidden="true" />
                   <span>
                     Prefer quick answers first?{' '}
                     <Link
                       to="/faq"
-                      className="text-[#18C4A8] underline underline-offset-4 hover:text-[#F4F5F7] transition-colors"
+                      className="font-semibold text-[#A48045] underline underline-offset-4 hover:text-[#171614] transition-colors"
                     >
                       Browse FAQs
                     </Link>
                   </span>
                 </div>
               </div>
-              </AnimatedContent>
+            </div>
+
+            {/* Right Beige Form Container */}
+            <div className="lg:col-span-7">
+              <div className="gp-contact-light-scope rounded-sm border border-[#171614]/10 bg-[#F6F2EA] p-6 shadow-[0_14px_40px_-24px_rgba(23,22,20,0.22)] sm:p-8 lg:p-10">
+                <ContactForm variant="light" />
+              </div>
             </div>
           </div>
         </div>

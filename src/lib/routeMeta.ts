@@ -27,6 +27,41 @@ export const CANONICAL_ROUTE_META: RouteMetaEntry[] = [
     sitemap: { changefreq: 'weekly', priority: '0.95' },
   },
   {
+    path: '/services/website-design-development',
+    title: 'Website Design & Development for Service Businesses | GrowthPilot',
+    description:
+      'Responsive business websites and conversion-focused Google Ads landing pages with contact forms, WhatsApp routing, technical SEO, and fast performance.',
+    sitemap: { changefreq: 'weekly', priority: '0.9' },
+  },
+  {
+    path: '/services/google-ads',
+    title: 'Google Ads Management & PPC Optimization | GrowthPilot',
+    description:
+      'Independent Google Ads management, account audits, keyword research, search campaigns, ad copy, bidding optimization, and conversion-focused reporting.',
+    sitemap: { changefreq: 'weekly', priority: '0.9' },
+  },
+  {
+    path: '/services/conversion-optimization',
+    title: 'Conversion Rate Optimization (CRO) for Service Sites | GrowthPilot',
+    description:
+      'Improve landing page clarity, calls to action, contact forms, mobile experience, and lead-generation journeys to convert more existing traffic.',
+    sitemap: { changefreq: 'weekly', priority: '0.9' },
+  },
+  {
+    path: '/services/analytics-tracking',
+    title: 'GA4, GTM & Google Ads Conversion Tracking | GrowthPilot',
+    description:
+      'Clean Google Analytics 4, Google Tag Manager, Google Ads conversion tracking, event deduplication, consent-aware measurement, and Looker Studio reporting.',
+    sitemap: { changefreq: 'weekly', priority: '0.9' },
+  },
+  {
+    path: '/services/digital-strategy',
+    title: 'Paid Search & Digital Acquisition Strategy | GrowthPilot',
+    description:
+      'Business and market research, audience and search intent analysis, marketing channel planning, budget allocation, and measurement roadmaps.',
+    sitemap: { changefreq: 'weekly', priority: '0.9' },
+  },
+  {
     path: '/about',
     title: 'About Abhijit Roy | Google Ads Specialist | GrowthPilot',
     description:

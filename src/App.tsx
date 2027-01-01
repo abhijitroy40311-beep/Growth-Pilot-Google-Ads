@@ -21,6 +21,7 @@ import { PageTransition } from './components/animation/PageTransition';
 
 import Home from './pages/Home';
 import { Services } from './pages/Services';
+import { ServiceDetail } from './pages/ServiceDetail';
 import { About } from './pages/About';
 import { Projects } from './pages/Projects';
 import { Contact } from './pages/Contact';
@@ -51,6 +52,26 @@ export function AppRoutes() {
               <Route path="/work" element={<Navigate to="/projects" replace />} />
               <Route path="/projects" element={<Projects />} />
               <Route path="/services" element={<Services />} />
+              <Route
+                path="/services/website-design-development"
+                element={<ServiceDetail slug="website-design-development" />}
+              />
+              <Route
+                path="/services/google-ads"
+                element={<ServiceDetail slug="google-ads" />}
+              />
+              <Route
+                path="/services/conversion-optimization"
+                element={<ServiceDetail slug="conversion-optimization" />}
+              />
+              <Route
+                path="/services/analytics-tracking"
+                element={<ServiceDetail slug="analytics-tracking" />}
+              />
+              <Route
+                path="/services/digital-strategy"
+                element={<ServiceDetail slug="digital-strategy" />}
+              />
               <Route
                 path="/dental-implant-marketing"
                 element={<Navigate to="/services" replace />}

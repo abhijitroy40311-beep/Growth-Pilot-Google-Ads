@@ -84,23 +84,25 @@ export const HeroSection: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Decorative GrowthPilot Brand Watermark */}
-          <div
-            aria-hidden="true"
-            className="hidden lg:flex lg:col-span-5 items-center justify-center relative"
-          >
-            <div className="relative flex h-[24rem] w-[24rem] items-center justify-center rounded-full border border-[#C5A265]/20 bg-white/[0.015]">
-              <div className="absolute inset-6 rounded-full border border-white/8" />
-              <div className="absolute inset-14 rounded-full border border-[#18C4A8]/15" />
-              <img
-                src={siteConfig.assets.emblemSvg}
-                alt=""
-                width={220}
-                height={220}
-                loading="eager"
-                decoding="async"
-                className="h-52 w-52 select-none object-contain opacity-[0.88] drop-shadow-[0_0_48px_rgba(197,162,101,0.22)]"
+          {/* Right Founder Portrait */}
+          <div className="hidden lg:flex lg:col-span-5 items-center justify-center relative">
+            <div className="relative flex h-[24rem] w-[24rem] items-center justify-center rounded-full border border-[#C5A265]/25 bg-white/[0.015]">
+              <div
+                aria-hidden="true"
+                className="absolute inset-4 rounded-full border border-white/10"
               />
+              <div className="relative h-[19.5rem] w-[19.5rem] overflow-hidden rounded-full border-2 border-[#C5A265]/45 shadow-[0_0_52px_rgba(197,162,101,0.20)]">
+                <img
+                  src="/assets/abhijit-roy-portrait.jpg"
+                  alt="Abhijit Roy — Independent Google Ads Specialist"
+                  width={312}
+                  height={312}
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
+                  className="h-full w-full select-none object-cover object-top"
+                />
+              </div>
               <span className="absolute -bottom-3 rounded-full border border-[#C5A265]/35 bg-[#121210] px-4 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#C5A265]">
                 Navigate Growth With Intelligence
               </span>

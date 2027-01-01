@@ -8,7 +8,7 @@ const SERVICE_CARDS = [
     title: 'Google Ads Management',
     description:
       'End-to-end campaign structuring, audience targeting, bidding discipline, and weekly account hygiene tailored to service businesses.',
-    href: '/services',
+    href: '/services/google-ads',
     accent: 'border-t-[#C5A265]',
     numColor: 'text-[#C5A265]/40',
   },
@@ -17,7 +17,7 @@ const SERVICE_CARDS = [
     title: 'Google Search Ads',
     description:
       'High-intent search campaigns built to capture buyers actively looking for HVAC, solar, dental, roofing, epoxy, and plumbing services.',
-    href: '/services',
+    href: '/services/google-ads',
     accent: 'border-t-[#0F9B84]',
     numColor: 'text-[#0F9B84]/40',
   },
@@ -26,7 +26,7 @@ const SERVICE_CARDS = [
     title: 'PPC Optimization',
     description:
       'Systematic search-term pruning, negative keyword lists, ad-copy testing, and budget reallocation focused on cost per qualified enquiry.',
-    href: '/services',
+    href: '/services/conversion-optimization',
     accent: 'border-t-[#C5A265]',
     numColor: 'text-[#C5A265]/40',
   },
@@ -35,7 +35,7 @@ const SERVICE_CARDS = [
     title: 'Conversion Tracking',
     description:
       'Clean Google Tag Manager, GA4, and Consent Mode v2 configurations measuring form submissions, calls, email, and WhatsApp clicks.',
-    href: '/services',
+    href: '/services/analytics-tracking',
     accent: 'border-t-[#0F9B84]',
     numColor: 'text-[#0F9B84]/40',
   },
@@ -44,7 +44,7 @@ const SERVICE_CARDS = [
     title: 'Keyword & Market Strategy',
     description:
       'Commercial-intent keyword mapping, competitor positioning audits, and geo-targeted catchment planning before budget goes live.',
-    href: '/services',
+    href: '/services/digital-strategy',
     accent: 'border-t-[#C5A265]',
     numColor: 'text-[#C5A265]/40',
   },
@@ -53,7 +53,7 @@ const SERVICE_CARDS = [
     title: 'Lead Generation & Landing Pages',
     description:
       'Focused, fast-loading landing page structure and clear enquiry flows engineered to turn paid search clicks into real conversations.',
-    href: '/services',
+    href: '/services/website-design-development',
     accent: 'border-t-[#0F9B84]',
     numColor: 'text-[#0F9B84]/40',
   },

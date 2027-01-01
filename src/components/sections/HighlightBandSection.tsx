@@ -34,17 +34,17 @@ export const HighlightBandSection: React.FC = () => {
           {HIGHLIGHTS.map((item) => (
             <div
               key={item.title}
-              className="flex items-start gap-3.5 px-2 py-7 sm:px-6 sm:py-8 lg:px-7"
+              className="flex flex-col justify-center gap-1 px-2 py-6 sm:px-5 sm:py-7 lg:items-center lg:px-5"
             >
-              <span
-                aria-hidden="true"
-                className={`mt-2 h-2 w-2 shrink-0 rounded-full ${item.dotClass}`}
-              />
-              <div className="space-y-1">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#171614]/70">
-                  {item.category}
+              <div className="min-w-0 space-y-1">
+                <p className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#171614]/70 whitespace-nowrap">
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${item.dotClass}`}
+                  />
+                  <span>{item.category}</span>
                 </p>
-                <p className="font-editorial text-xl font-semibold leading-tight text-[#171614]">
+                <p className="font-editorial text-lg font-semibold leading-tight text-[#171614] whitespace-nowrap xl:text-[1.2rem]">
                   {item.title}
                 </p>
               </div>

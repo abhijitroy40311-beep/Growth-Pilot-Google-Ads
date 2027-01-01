@@ -1,6 +1,7 @@
 import { siteConfig } from '../data/siteConfig';
 import { servicesData } from '../data/services';
 import { faqsData } from '../data/faqs';
+import { ServiceSlug, getServicePageBySlug } from '../data/servicePages';
 
 export const AREA_SERVED_COUNTRIES = [
   'United States',
@@ -196,6 +197,53 @@ export function buildFaqStructuredData(
   ];
 }
 
+export function buildServiceDetailStructuredData(
+  slug: ServiceSlug,
+  origin: string = siteConfig.domain
+): Record<string, unknown>[] {
+  const service = getServicePageBySlug(slug);
+  const baseUrl = buildCanonicalUrl('/', origin).replace(/\/$/, '');
+  const canonicalUrl = buildCanonicalUrl(service.path, origin);
+
+  return [
+    buildBreadcrumbSchema(
+      [
+        { name: 'Home', path: '/' },
+        { name: 'Services', path: '/services' },
+        { name: service.shortTitle, path: service.path },
+      ],
+      origin
+    ),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Service',
+      '@id': `${canonicalUrl}#service`,
+      name: service.title,
+      description: service.seoDescription,
+      url: canonicalUrl,
+      provider: {
+        '@type': 'ProfessionalService',
+        '@id': `${baseUrl}/#service`,
+        name: siteConfig.brandName,
+        url: `${baseUrl}/`,
+      },
+      areaServed: buildAreaServedSchema(),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: service.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    },
+  ];
+}
+
 export function buildRouteStructuredData(
   path: string,
   origin: string = siteConfig.domain
@@ -205,6 +253,16 @@ export function buildRouteStructuredData(
       return buildOrganizationAndWebSiteSchema(origin);
     case '/services':
       return buildServicesStructuredData(origin);
+    case '/services/website-design-development':
+      return buildServiceDetailStructuredData('website-design-development', origin);
+    case '/services/google-ads':
+      return buildServiceDetailStructuredData('google-ads', origin);
+    case '/services/conversion-optimization':
+      return buildServiceDetailStructuredData('conversion-optimization', origin);
+    case '/services/analytics-tracking':
+      return buildServiceDetailStructuredData('analytics-tracking', origin);
+    case '/services/digital-strategy':
+      return buildServiceDetailStructuredData('digital-strategy', origin);
     case '/about':
       return buildBreadcrumbSchema(
         [
