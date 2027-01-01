@@ -15,8 +15,10 @@
   <!-- Update domain below when migrating from Vercel to your custom domain -->
   <link rel="canonical" href="https://growthpilot-google-ads.agancy.workers.dev/" />
 
-  <!-- Preload Above-the-Fold Brand Emblem & Favicon -->
+  <!-- Preload Above-the-Fold Brand Emblem, Desktop Hero Portrait & Favicon -->
   <link rel="preload" as="image" href="/assets/aistudio/growthpilot-emblem_d5dbc453.svg" type="image/svg+xml"
+    fetchpriority="high" />
+  <link rel="preload" as="image" href="/assets/abhijit-roy-portrait.jpg" media="(min-width: 1024px)"
     fetchpriority="high" />
   <link rel="icon" type="image/svg+xml" href="/assets/aistudio/favicon_130b28cb.svg" />
 
@@ -70,7 +72,7 @@
           });
           window.__gpLoadGtm('GTM-P4L6CBRS');
         }
-      } catch (e) {}
+      } catch (e) { }
     })();
   </script>
 

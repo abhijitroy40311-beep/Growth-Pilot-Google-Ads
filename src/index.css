@@ -111,6 +111,11 @@
     caret-color: #F4F5F7;
   }
 
+  button:not(:disabled):active,
+  a[class*="inline-flex"]:active {
+    transform: scale(0.985);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;

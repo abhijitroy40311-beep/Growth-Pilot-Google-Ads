@@ -681,12 +681,22 @@ export const ContactForm: React.FC<ContactFormProps> = ({ variant = 'dark' }) =>
             value={formData.projectGoals}
             onChange={handleChange}
             aria-invalid={Boolean(errors.projectGoals)}
-            aria-describedby={errors.projectGoals ? 'error-projectGoals' : undefined}
+            aria-describedby={
+              errors.projectGoals
+                ? 'contact-goals-privacy-note error-projectGoals'
+                : 'contact-goals-privacy-note'
+            }
             className={`mt-2 w-full rounded-md border bg-[#090A0D] px-4 py-3 text-sm text-[#F4F5F7] placeholder-[#8890A0]/70 focus:outline-none focus:ring-2 ${errors.projectGoals
               ? 'border-red-500/70 focus:ring-red-500/40'
               : 'border-white/15 focus:border-[#18C4A8] focus:ring-[#18C4A8]/25'
               }`}
           />
+          <p
+            id="contact-goals-privacy-note"
+            className="mt-1.5 text-xs text-[#8890A0]"
+          >
+            Please do not include passwords, government IDs, payment details, or sensitive personal information.
+          </p>
           {errors.projectGoals && (
             <p
               id="error-projectGoals"

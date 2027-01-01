@@ -1,6 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /thank-you
 Disallow: /api/
 
 Sitemap: https://growthpilot-google-ads.agancy.workers.dev/sitemap.xml
