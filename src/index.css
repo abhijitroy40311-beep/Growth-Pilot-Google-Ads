@@ -306,12 +306,10 @@
 
 .contact-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "form"
-    "info";
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  grid-template-areas: "info form";
   align-items: start;
-  gap: 24px;
+  gap: 20px;
 }
 
 .contact-form-card {
@@ -326,9 +324,17 @@
 
 @media (min-width: 1024px) {
   .contact-layout {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-    grid-template-areas: "info form";
     gap: 40px;
+  }
+}
+
+@media (max-width: 767px) {
+  .contact-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "form"
+      "info";
+    gap: 24px;
   }
 }
 
