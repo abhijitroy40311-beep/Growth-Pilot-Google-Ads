@@ -76,6 +76,48 @@ export const CANONICAL_ROUTE_META: RouteMetaEntry[] = [
     sitemap: { changefreq: 'weekly', priority: '0.85' },
   },
   {
+    path: '/projects/apex-precision-engineering',
+    title: 'Apex Precision Engineering — B2B Enquiry Blueprint | GrowthPilot',
+    description:
+      'Reference B2B manufacturing website architecture featuring capability matrices, multi-step RFQ enquiry flows, mobile usability, and GA4 event tracking.',
+    sitemap: { changefreq: 'monthly', priority: '0.8' },
+  },
+  {
+    path: '/projects/veridian-specialist-clinic',
+    title: 'Veridian Specialist Clinic — Local Search Funnel Blueprint | GrowthPilot',
+    description:
+      'Concept showcase of a message-matched local search landing page with consultation timeline, mobile phone/WhatsApp routing, and GTM tracking.',
+    sitemap: { changefreq: 'monthly', priority: '0.8' },
+  },
+  {
+    path: '/projects/northstar-commercial',
+    title: 'Northstar Commercial — Google Ads Blueprint | GrowthPilot',
+    description:
+      'Reference Google Ads search campaign and attribution blueprint covering intent segmentation, negative keywords, UTM capture, and GA4 events.',
+    sitemap: { changefreq: 'monthly', priority: '0.8' },
+  },
+  {
+    path: '/projects/solaris-commercial',
+    title: 'Solaris Commercial — Enquiry Flow CRO Blueprint | GrowthPilot',
+    description:
+      'Demo architecture showing a readiness checklist, installation milestones, technical FAQ, property assessment form, and step completion tracking.',
+    sitemap: { changefreq: 'monthly', priority: '0.8' },
+  },
+  {
+    path: '/projects/vanguard-advisory',
+    title: 'Vanguard Advisory — GA4 & GTM Architecture Blueprint | GrowthPilot',
+    description:
+      'Reference analytics blueprint covering GTM naming taxonomy, custom GA4 events, consent-aware tag firing, DebugView QA, and attribution reporting.',
+    sitemap: { changefreq: 'monthly', priority: '0.8' },
+  },
+  {
+    path: '/projects/atelier-architectural-systems',
+    title: 'Atelier Architectural Systems — Modular Web Blueprint | GrowthPilot',
+    description:
+      'Concept showcase featuring a filterable system catalog, project-stage inquiry routing, accessible navigation, structured metadata, and interaction tracking.',
+    sitemap: { changefreq: 'monthly', priority: '0.8' },
+  },
+  {
     path: '/contact',
     title: 'Contact Abhijit Roy | Google Ads Specialist | GrowthPilot',
     description:

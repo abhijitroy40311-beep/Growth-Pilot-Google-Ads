@@ -24,6 +24,7 @@ import { Services } from './pages/Services';
 import { ServiceDetail } from './pages/ServiceDetail';
 import { About } from './pages/About';
 import { Projects } from './pages/Projects';
+import { ProjectDetail } from './pages/ProjectDetail';
 import { Contact } from './pages/Contact';
 import ThankYou from './pages/ThankYou';
 import { FAQ } from './pages/FAQ';
@@ -51,6 +52,30 @@ export function AppRoutes() {
               <Route path="/about-us" element={<Navigate to="/about" replace />} />
               <Route path="/work" element={<Navigate to="/projects" replace />} />
               <Route path="/projects" element={<Projects />} />
+              <Route
+                path="/projects/apex-precision-engineering"
+                element={<ProjectDetail routeSlug="apex-precision-engineering" />}
+              />
+              <Route
+                path="/projects/veridian-specialist-clinic"
+                element={<ProjectDetail routeSlug="veridian-specialist-clinic" />}
+              />
+              <Route
+                path="/projects/northstar-commercial"
+                element={<ProjectDetail routeSlug="northstar-commercial" />}
+              />
+              <Route
+                path="/projects/solaris-commercial"
+                element={<ProjectDetail routeSlug="solaris-commercial" />}
+              />
+              <Route
+                path="/projects/vanguard-advisory"
+                element={<ProjectDetail routeSlug="vanguard-advisory" />}
+              />
+              <Route
+                path="/projects/atelier-architectural-systems"
+                element={<ProjectDetail routeSlug="atelier-architectural-systems" />}
+              />
               <Route path="/services" element={<Services />} />
               <Route
                 path="/services/website-design-development"

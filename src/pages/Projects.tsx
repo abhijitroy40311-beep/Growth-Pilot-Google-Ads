@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -15,13 +15,12 @@ import {
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { getRouteMetaByPath } from '../lib/routeMeta';
 import { buildBreadcrumbSchema } from '../lib/seo';
-import { projectsData, ProjectItem } from '../data/projects';
+import { projectsData } from '../data/projects';
 import { siteConfig } from '../data/siteConfig';
 import { buildWhatsAppContactUrl } from '../lib/validation';
 import { trackConversionEvent } from '../lib/analytics';
 import { scrollToTargetSmooth } from '../lib/scrollLogic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { ProjectDetailModal } from '../components/ui/ProjectDetailModal';
 
 const CATEGORY_ICON_MAP = {
   'Website Architecture': Globe,
@@ -63,7 +62,6 @@ const PROJECT_PROCESS_STEPS = [
 
 export const Projects: React.FC = () => {
   const reducedMotion = useReducedMotion();
-  const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
 
   const whatsappDirectHref = buildWhatsAppContactUrl(
     siteConfig.contact.whatsapp,
@@ -229,14 +227,13 @@ export const Projects: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setActiveProject(project)}
+                      <Link
+                        to={project.routePath}
                         className="inline-flex min-h-[44px] items-center gap-2 rounded-sm bg-[#C5A265] px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#111110] transition-colors hover:bg-[#D4B57E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A265]"
                       >
                         <span>Explore Blueprint</span>
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      </Link>
                       <Link
                         to="/contact"
                         className="inline-flex min-h-[44px] items-center gap-2 rounded-sm border border-white/20 bg-transparent px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#F6F4EF] transition-colors hover:border-[#18C4A8] hover:text-[#18C4A8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
@@ -413,11 +410,6 @@ export const Projects: React.FC = () => {
           </div>
         </div>
       </section>
-
-      <ProjectDetailModal
-        project={activeProject}
-        onClose={() => setActiveProject(null)}
-      />
     </div>
   );
 };

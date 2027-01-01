@@ -80,7 +80,9 @@ export const Contact: React.FC = () => {
                       aria-hidden="true"
                     />
                     <span>
-                      I inspect your website, target market, Google Ads opportunity, and current GA4 / GTM tracking setup.
+                      I inspect your <strong>website</strong>, target market,{' '}
+                      <strong>Google Ads opportunity</strong>, and current{' '}
+                      <strong>GA4 / GTM tracking setup</strong>.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
@@ -89,7 +91,8 @@ export const Contact: React.FC = () => {
                       aria-hidden="true"
                     />
                     <span>
-                      I respond ({siteConfig.contact.responseWindow.toLowerCase()}) with focused diagnostic notes or a 15-minute discovery call link.
+                      I respond (<strong>{siteConfig.contact.responseWindow.toLowerCase()}</strong>) with focused diagnostic notes or a{' '}
+                      <strong>15-minute discovery call link</strong>.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
@@ -98,7 +101,8 @@ export const Contact: React.FC = () => {
                       aria-hidden="true"
                     />
                     <span>
-                      You receive honest guidance on scope, ad-budget readiness, and tracking—zero lock-in contracts.
+                      You receive honest guidance on <strong>scope</strong>,{' '}
+                      <strong>ad-budget readiness</strong>, and tracking—<strong>zero lock-in contracts</strong>.
                     </span>
                   </li>
                 </ul>

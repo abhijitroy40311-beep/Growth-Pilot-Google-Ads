@@ -317,6 +317,7 @@
   background-color: #FFFFFF !important;
   color: #171614 !important;
   border-color: rgba(23, 22, 20, 0.16) !important;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .gp-contact-light-scope input:not([type="checkbox"])::placeholder,

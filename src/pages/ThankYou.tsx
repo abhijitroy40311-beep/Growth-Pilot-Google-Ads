@@ -123,7 +123,7 @@ export default function ThankYou() {
   return (
     <section
       aria-labelledby="thank-you-heading"
-      className="min-h-screen bg-[#090A0D] pt-10 pb-16 sm:pt-16 sm:pb-24 lg:pt-20 lg:pb-28"
+      className="gp-charcoal-gradient min-h-screen pt-14 pb-20 sm:pt-20 sm:pb-24 lg:pt-24 lg:pb-28"
     >
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         {/* Confirmation Dossier */}
@@ -131,20 +131,40 @@ export default function ThankYou() {
           role="status"
           aria-live="polite"
           data-testid="contact-confirmation"
-          className="rounded-lg border border-[#18C4A8]/40 bg-[#111318] p-5 sm:p-10 lg:p-12"
+          className="gp-popup-enter rounded-sm border border-[#C5A265]/35 border-t-[3px] border-t-[#18C4A8] bg-[#141413] p-6 sm:p-10 lg:p-12 shadow-[0_24px_64px_-24px_rgba(0,0,0,0.65)]"
         >
-          {/* Status Header */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
-            <div className="inline-flex items-center gap-2.5 text-[#18C4A8]">
-              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="font-mono text-xs uppercase tracking-[0.12em]">
-                Inquiry Confirmed · Submission Complete
-              </span>
+          {/* Centered Success Emblem & Reference */}
+          <div className="flex flex-col items-center text-center border-b border-white/10 pb-8">
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-[#18C4A8]/45 bg-[#18C4A8]/10 text-[#18C4A8]">
+              <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
             </div>
 
-            <div className="inline-flex items-center gap-2 rounded-md border border-white/12 bg-[#090A0D] px-3 py-1.5 font-mono text-xs text-[#A6ADBB]">
+            <p className="mt-5 font-mono text-[11px] uppercase tracking-[0.22em] text-[#C5A265]">
+              Inquiry Confirmed · Submission Complete
+            </p>
+
+            <h1
+              id="thank-you-heading"
+              className="mt-3 font-editorial text-3xl font-semibold tracking-[-0.02em] text-[#F6F4EF] leading-[1.1] sm:text-5xl"
+            >
+              Thank you, {receipt.summary.name}.
+            </h1>
+
+            <p className="mt-4 max-w-2xl text-sm sm:text-base text-[#C5C0B5] leading-relaxed">
+              {receipt.message} I will review the objectives for{' '}
+              <strong className="text-[#F6F4EF] font-semibold">
+                {receipt.summary.businessName}
+              </strong>{' '}
+              and reply directly to{' '}
+              <strong className="text-[#F6F4EF] font-semibold">
+                {receipt.summary.email}
+              </strong>{' '}
+              ({siteConfig.contact.responseWindow.toLowerCase()}).
+            </p>
+
+            <div className="mt-6 inline-flex items-center gap-2 rounded-sm border border-white/12 bg-[#0E0E0D] px-3.5 py-2 font-mono text-xs text-[#C5C0B5]">
               <span>Ref:</span>
-              <strong className="text-[#F4F5F7]">{receipt.inquiryId}</strong>
+              <strong className="text-[#F6F4EF]">{receipt.inquiryId}</strong>
               <button
                 type="button"
                 onClick={handleCopyReference}
@@ -164,31 +184,6 @@ export default function ThankYou() {
                 )}
               </button>
             </div>
-          </div>
-
-          {/* Primary Heading */}
-          <div className="mt-8 max-w-3xl">
-            <h1
-              id="thank-you-heading"
-              className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-[-0.03em] text-[#F4F5F7] leading-[1.1]"
-            >
-              Thank you, {receipt.summary.name}.
-              <span className="block mt-2 text-2xl sm:text-3xl text-[#A6ADBB] font-bold">
-                Your brief has been received.
-              </span>
-            </h1>
-
-            <p className="mt-4 text-base sm:text-lg text-[#A6ADBB] leading-relaxed">
-              {receipt.message} I will review the objectives for{' '}
-              <strong className="text-[#F4F5F7] font-semibold">
-                {receipt.summary.businessName}
-              </strong>{' '}
-              and reply directly to{' '}
-              <strong className="text-[#F4F5F7] font-semibold">
-                {receipt.summary.email}
-              </strong>{' '}
-              ({siteConfig.contact.responseWindow.toLowerCase()}).
-            </p>
           </div>
 
           {/* Diagnostic alert only if returned */}
@@ -337,18 +332,18 @@ export default function ThankYou() {
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 to="/"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-md bg-[#F4F5F7] px-5 py-2 text-xs sm:text-sm font-semibold text-[#090A0D] hover:bg-[#18C4A8] transition-colors whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-sm bg-[#C5A265] px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#111110] hover:bg-[#D4B57E] transition-colors whitespace-nowrap"
               >
                 <Home className="h-4 w-4" aria-hidden="true" />
-                <span>Back to Home</span>
+                <span>Return to Homepage</span>
               </Link>
 
               <Link
-                to="/projects"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-md border border-white/20 bg-transparent px-4 py-2 text-xs sm:text-sm font-medium text-[#F4F5F7] hover:border-white/45 transition-colors whitespace-nowrap"
+                to="/services"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-sm border border-white/20 bg-transparent px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#F6F4EF] hover:border-[#18C4A8] hover:text-[#18C4A8] transition-colors whitespace-nowrap"
               >
-                <span>Explore Blueprints</span>
-                <ArrowRight className="h-4 w-4 text-[#18C4A8]" aria-hidden="true" />
+                <span>Explore Services</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
 

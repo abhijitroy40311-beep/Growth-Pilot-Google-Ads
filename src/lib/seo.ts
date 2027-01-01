@@ -2,6 +2,7 @@ import { siteConfig } from '../data/siteConfig';
 import { servicesData } from '../data/services';
 import { faqsData } from '../data/faqs';
 import { ServiceSlug, getServicePageBySlug } from '../data/servicePages';
+import { ProjectRouteSlug, getProjectByRouteSlug } from '../data/projects';
 
 export const AREA_SERVED_COUNTRIES = [
   'United States',
@@ -244,6 +245,40 @@ export function buildServiceDetailStructuredData(
   ];
 }
 
+export function buildProjectDetailStructuredData(
+  routeSlug: ProjectRouteSlug,
+  origin: string = siteConfig.domain
+): Record<string, unknown>[] {
+  const project = getProjectByRouteSlug(routeSlug);
+  const canonicalUrl = buildCanonicalUrl(project.routePath, origin);
+  const baseUrl = buildCanonicalUrl('/', origin).replace(/\/$/, '');
+
+  return [
+    buildBreadcrumbSchema(
+      [
+        { name: 'Home', path: '/' },
+        { name: 'Projects', path: '/projects' },
+        { name: project.shortTitle, path: project.routePath },
+      ],
+      origin
+    ),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CreativeWork',
+      '@id': `${canonicalUrl}#blueprint`,
+      name: project.title,
+      description: project.seoDescription,
+      url: canonicalUrl,
+      creator: {
+        '@type': 'ProfessionalService',
+        '@id': `${baseUrl}/#service`,
+        name: siteConfig.brandName,
+        url: `${baseUrl}/`,
+      },
+    },
+  ];
+}
+
 export function buildRouteStructuredData(
   path: string,
   origin: string = siteConfig.domain
@@ -263,6 +298,18 @@ export function buildRouteStructuredData(
       return buildServiceDetailStructuredData('analytics-tracking', origin);
     case '/services/digital-strategy':
       return buildServiceDetailStructuredData('digital-strategy', origin);
+    case '/projects/apex-precision-engineering':
+      return buildProjectDetailStructuredData('apex-precision-engineering', origin);
+    case '/projects/veridian-specialist-clinic':
+      return buildProjectDetailStructuredData('veridian-specialist-clinic', origin);
+    case '/projects/northstar-commercial':
+      return buildProjectDetailStructuredData('northstar-commercial', origin);
+    case '/projects/solaris-commercial':
+      return buildProjectDetailStructuredData('solaris-commercial', origin);
+    case '/projects/vanguard-advisory':
+      return buildProjectDetailStructuredData('vanguard-advisory', origin);
+    case '/projects/atelier-architectural-systems':
+      return buildProjectDetailStructuredData('atelier-architectural-systems', origin);
     case '/about':
       return buildBreadcrumbSchema(
         [
