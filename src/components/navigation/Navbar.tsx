@@ -172,16 +172,16 @@ export const Navbar: React.FC = () => {
         ref={headerRef}
         className={`sticky top-0 z-50 w-full transition-[background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           scrolled || mobileMenuOpen
-            ? 'border-b border-white/12 bg-[#090A0D]/95 backdrop-blur-sm'
-            : 'border-b border-white/8 bg-[#090A0D]/85'
+            ? 'border-b border-white/12 bg-[#10100F]/96 backdrop-blur-md'
+            : 'border-b border-white/8 bg-[#10100F]/88 backdrop-blur-sm'
         }`}
       >
-        <div className="mx-auto flex h-16 sm:h-[4.25rem] max-w-7xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 sm:h-[4.5rem] max-w-7xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 lg:px-8">
           <Link
             to="/"
             onClick={() => handleNavLinkClick('/')}
             aria-label="GrowthPilot Home"
-            className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#18C4A8] rounded-sm shrink-0"
+            className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C5A265] rounded-sm shrink-0"
           >
             <BrandLogo variant="navbar" />
           </Link>
@@ -202,17 +202,17 @@ export const Navbar: React.FC = () => {
                   to={item.path}
                   onClick={() => handleNavLinkClick(item.path)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`group relative py-2 text-sm font-medium transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#18C4A8] rounded-sm ${
-                    isActive ? 'text-[#F4F5F7]' : 'text-[#A6ADBB] hover:text-[#F4F5F7]'
+                  className={`group relative py-2 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C5A265] rounded-sm ${
+                    isActive ? 'text-[#F6F4EF]' : 'text-[#C5C0B5] hover:text-[#F6F4EF]'
                   }`}
                 >
                   <span>{item.label}</span>
                   <span
                     aria-hidden="true"
-                    className={`absolute bottom-0 left-0 right-0 h-[2px] bg-[#18C4A8] origin-left transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    className={`absolute bottom-0 left-0 right-0 h-[1.5px] bg-[#C5A265] origin-left transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       isActive
                         ? 'scale-x-100 opacity-100'
-                        : 'scale-x-0 opacity-0 group-hover:scale-x-100 group-hover:opacity-45'
+                        : 'scale-x-0 opacity-0 group-hover:scale-x-100 group-hover:opacity-65'
                     }`}
                   />
                 </Link>
@@ -226,10 +226,10 @@ export const Navbar: React.FC = () => {
                 <Link
                   to="/contact"
                   onClick={() => handleNavLinkClick('/contact')}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-md bg-[#F4F5F7] px-4 py-2 text-xs sm:text-sm font-semibold text-[#090A0D] transition-colors duration-150 hover:bg-[#18C4A8] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-sm bg-[#C5A265] px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#111110] transition-colors duration-150 hover:bg-[#D4B57E] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A265]"
                 >
-                  <span>Request Account Review</span>
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  <span>Free Review</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </Magnet>
             </div>
@@ -355,7 +355,7 @@ export const Navbar: React.FC = () => {
               <Link
                 to="/contact"
                 onClick={() => handleNavLinkClick('/contact')}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-[#F4F5F7] px-4 py-3 text-sm font-semibold text-[#090A0D] hover:bg-[#18C4A8] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-sm bg-[#C5A265] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#111110] hover:bg-[#D4B57E] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A265]"
               >
                 <span>Request Free Account Review</span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />

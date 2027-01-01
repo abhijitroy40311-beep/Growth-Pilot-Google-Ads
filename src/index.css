@@ -20,23 +20,35 @@
 
 @theme inline {
   --font-heading: var(--font-display);
+  --font-serif: var(--font-serif);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 }
 
 @layer base {
   :root {
-    --bg-canvas: #090A0D;
-    --bg-surface: #111318;
-    --bg-elevated: #161920;
-    --text-primary: #F4F5F7;
-    --text-secondary: #A6ADBB;
-    --text-muted: #8890A0;
+    --bg-canvas: #0E0E0D;
+    --bg-surface: #151513;
+    --bg-elevated: #1D1C19;
+    --bg-white: #FFFFFF;
+    --bg-cream: #F6F2EA;
+    --bg-cream-soft: #FAF8F4;
+    --text-primary: #F6F4EF;
+    --text-secondary: #C5C0B5;
+    --text-muted: #989286;
+    --ink-primary: #171614;
+    --ink-secondary: #4D4942;
+    --ink-muted: #6C675E;
+    --accent-gold: #C5A265;
+    --accent-gold-hover: #D4B57E;
+    --accent-gold-deep: #A48045;
     --accent-signal: #18C4A8;
     --accent-signal-hover: #2CD9BC;
     --accent-cobalt: #3B82F6;
-    --border-subtle: rgba(244, 245, 247, 0.10);
-    --border-strong: rgba(244, 245, 247, 0.20);
+    --border-subtle: rgba(244, 245, 247, 0.11);
+    --border-strong: rgba(244, 245, 247, 0.22);
+    --border-light: rgba(23, 22, 20, 0.11);
+    --font-serif: 'Playfair Display', Georgia, Cambria, 'Times New Roman', serif;
     --font-display: 'Manrope', 'Manrope Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-sans: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -264,6 +276,104 @@
   animation-name: gp-gradient-shift;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.gp-gold-gradient {
+  background: linear-gradient(125deg, #CFAF74 0%, #C5A265 48%, #AE8A4C 100%);
+}
+
+.gp-charcoal-gradient {
+  background: radial-gradient(circle at 82% 28%, rgba(197, 162, 101, 0.15) 0%, rgba(24, 196, 168, 0.06) 36%, transparent 66%),
+    linear-gradient(180deg, #121210 0%, #0B0B0A 100%);
+}
+
+.gp-editorial-light-card {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(23, 22, 20, 0.08);
+  box-shadow: 0 10px 30px -18px rgba(23, 22, 20, 0.22);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+}
+
+.gp-editorial-light-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px -20px rgba(23, 22, 20, 0.28);
+  border-color: rgba(197, 162, 101, 0.45);
+}
+
+.gp-contact-light-scope form {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+.gp-contact-light-scope input:not([type="checkbox"]),
+.gp-contact-light-scope select,
+.gp-contact-light-scope textarea {
+  background-color: #FFFFFF !important;
+  color: #171614 !important;
+  border-color: rgba(23, 22, 20, 0.16) !important;
+}
+
+.gp-contact-light-scope input:not([type="checkbox"])::placeholder,
+.gp-contact-light-scope textarea::placeholder {
+  color: #6C675E !important;
+}
+
+.gp-contact-light-scope input:not([type="checkbox"]):focus,
+.gp-contact-light-scope select:focus,
+.gp-contact-light-scope textarea:focus {
+  border-color: #C5A265 !important;
+  box-shadow: 0 0 0 3px rgba(197, 162, 101, 0.2) !important;
+}
+
+.gp-contact-light-scope label,
+.gp-contact-light-scope label span {
+  color: #2B2925 !important;
+}
+
+.gp-contact-light-scope label a {
+  color: #A48045 !important;
+}
+
+.gp-contact-light-scope p {
+  color: #4D4942;
+}
+
+.gp-contact-light-scope p[role="alert"] {
+  color: #B91C1C !important;
+}
+
+.gp-contact-light-scope button[type="submit"] {
+  background-color: #111110 !important;
+  color: #F6F4EF !important;
+}
+
+.gp-contact-light-scope button[type="submit"]:hover {
+  background-color: #C5A265 !important;
+  color: #111110 !important;
+}
+
+.gp-contact-light-scope input[type="checkbox"] {
+  accent-color: #111110;
+}
+
+.gp-contact-light-scope input:-webkit-autofill,
+.gp-contact-light-scope input:-webkit-autofill:hover,
+.gp-contact-light-scope input:-webkit-autofill:focus,
+.gp-contact-light-scope textarea:-webkit-autofill,
+.gp-contact-light-scope textarea:-webkit-autofill:hover,
+.gp-contact-light-scope textarea:-webkit-autofill:focus,
+.gp-contact-light-scope select:-webkit-autofill,
+.gp-contact-light-scope select:-webkit-autofill:hover,
+.gp-contact-light-scope select:-webkit-autofill:focus {
+  -webkit-text-fill-color: #171614;
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+  caret-color: #171614;
 }
 
 .gp-gradient-text--static {

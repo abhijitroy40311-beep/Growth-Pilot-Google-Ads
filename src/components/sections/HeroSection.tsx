@@ -1,37 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowDown, Mail, MessageCircle } from 'lucide-react';
+import { ArrowRight, ArrowDown, Mail, MessageCircle, Phone } from 'lucide-react';
 import { siteConfig } from '../../data/siteConfig';
 import { buildWhatsAppContactUrl } from '../../lib/validation';
 import { trackConversionEvent } from '../../lib/analytics';
 import { scrollToTargetSmooth } from '../../lib/scrollLogic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { EditorialEyebrow } from '../ui/EditorialPrimitives';
 import { Magnet } from '../animation/Magnet';
-import { GradientText } from '../animation/GradientText';
-
-const engagementLedgerRows = [
-  {
-    label: 'Specialist',
-    value: 'Abhijit Roy — hands-on execution from audit through ongoing management',
-  },
-  {
-    label: 'Core Trades',
-    value: 'HVAC, Solar, Dental, Roofing, Epoxy Flooring, Plumbing & local service trades',
-  },
-  {
-    label: 'Markets',
-    value: 'United States, UK, Australia, Canada, Ireland, New Zealand & India',
-  },
-  {
-    label: 'Primary Outcomes',
-    value: 'Qualified phone calls, WhatsApp threads, quote forms & consultation bookings',
-  },
-  {
-    label: 'Ownership',
-    value: '100% client-owned Google Ads & GA4 accounts; direct ad-platform billing',
-  },
-];
 
 export const HeroSection: React.FC = () => {
   const reducedMotion = useReducedMotion();
@@ -42,7 +17,7 @@ export const HeroSection: React.FC = () => {
   );
 
   const scrollToNextSection = () => {
-    scrollToTargetSmooth('stage-story', {
+    scrollToTargetSmooth('stage-services', {
       offset: window.innerWidth < 1024 ? 84 : 76,
       duration: 620,
       reducedMotion,
@@ -53,130 +28,144 @@ export const HeroSection: React.FC = () => {
     <section
       id="stage-hero"
       aria-labelledby="hero-heading"
-      className="relative bg-[#090A0D] pt-12 pb-16 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-24"
+      className="gp-charcoal-gradient relative overflow-hidden pt-16 pb-16 sm:pt-24 sm:pb-20 lg:pt-28 lg:pb-24"
     >
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-12">
-          {/* Left Column: Clear Positioning, Outcome & Immediate Contact Paths */}
-          <div className="lg:col-span-7 space-y-6">
-            <EditorialEyebrow
-              label="Google Ads Specialist · Service Businesses"
-              tone="teal"
-            />
+      {/* Subtle architectural hairline frame accents */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#C5A265]/40 to-transparent"
+      />
+
+      <div className="relative mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
+          {/* Left Editorial Column */}
+          <div className="lg:col-span-7 space-y-7">
+            <div className="flex items-center gap-3">
+              <span className="h-px w-8 bg-[#C5A265]" aria-hidden="true" />
+              <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#C5A265]">
+                Independent Google Ads Consultancy
+              </span>
+            </div>
 
             <h1
               id="hero-heading"
-              className="text-[2.35rem] sm:text-5xl lg:text-[3.55rem] font-extrabold tracking-[-0.03em] text-[#F4F5F7] leading-[1.06]"
+              className="font-editorial text-[2.65rem] font-semibold leading-[1.06] tracking-[-0.02em] text-[#F6F4EF] sm:text-6xl lg:text-[4.25rem]"
             >
-              <GradientText>Google Ads</GradientText> That Turn Local Search Into Qualified Enquiries.
+              Precision Google Ads for{' '}
+              <span className="italic text-[#D4B57E]">Qualified</span> Service
+              Enquiries.
             </h1>
 
-            <p className="max-w-[62ch] text-base sm:text-lg text-[#A6ADBB] leading-relaxed">
-              I plan, build, and manage search campaigns, high-clarity landing pages, and verified GA4 attribution directly for HVAC, solar, dental, roofing, epoxy flooring, and plumbing businesses across the US, UK, Australia, Canada, Ireland, New Zealand, and India.
+            <p className="max-w-[58ch] text-base leading-relaxed text-[#C5C0B5] sm:text-lg">
+              Direct, senior-level Google Ads management, PPC optimization, lead
+              generation, and GA4 conversion tracking for HVAC, solar, dental,
+              roofing, epoxy flooring, and plumbing businesses across the US, UK,
+              Australia, Canada, Ireland, New Zealand, and India.
             </p>
 
-            {/* Primary & Secondary Actions */}
-            <div className="pt-2 flex flex-wrap items-center gap-3.5">
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-wrap items-center gap-4 pt-2">
               <Magnet>
                 <Link
                   to="/contact"
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-md bg-[#F4F5F7] px-6 py-3 text-sm sm:text-base font-semibold text-[#090A0D] transition-colors duration-150 hover:bg-[#18C4A8] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
+                  className="inline-flex min-h-[50px] items-center justify-center gap-2.5 rounded-sm bg-[#C5A265] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#111110] transition-colors duration-150 hover:bg-[#D4B57E] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A265]"
                 >
-                  <span>Request a Free Account Review</span>
+                  <span>Request Account Review</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </Magnet>
 
               <Link
                 to="/services"
-                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md border border-white/20 bg-transparent px-6 py-3 text-sm sm:text-base font-medium text-[#F4F5F7] transition-colors duration-150 hover:border-white/45 hover:bg-white/[0.04] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
+                className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-sm border border-[#F6F4EF]/30 bg-transparent px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#F6F4EF] transition-colors duration-150 hover:border-[#C5A265] hover:text-[#D4B57E] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A265]"
               >
-                <span>Explore Capabilities</span>
+                <span>Explore Services</span>
               </Link>
-            </div>
-
-            {/* Direct Specialist Contact Strip */}
-            <div className="pt-4 border-t border-white/10 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs sm:text-sm text-[#A6ADBB]">
-              <span className="font-mono text-xs uppercase tracking-wider text-[#8890A0]">
-                Direct Channels:
-              </span>
-              {siteConfig.contact.email && (
-                <a
-                  href={`mailto:${siteConfig.contact.email}`}
-                  onClick={() =>
-                    trackConversionEvent('email_click', {
-                      contact_method: 'email',
-                      event_label: 'hero_direct_email',
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 text-[#F4F5F7] hover:text-[#18C4A8] transition-colors break-all"
-                >
-                  <Mail className="h-3.5 w-3.5 text-[#18C4A8] shrink-0" aria-hidden="true" />
-                  <span>{siteConfig.contact.email}</span>
-                </a>
-              )}
-              <a
-                href={whatsappDirectHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  trackConversionEvent('whatsapp_click', {
-                    contact_method: 'whatsapp',
-                    event_label: 'hero_direct_whatsapp',
-                  })
-                }
-                className="inline-flex items-center gap-1.5 text-[#F4F5F7] hover:text-[#18C4A8] transition-colors whitespace-nowrap"
-              >
-                <MessageCircle className="h-3.5 w-3.5 text-[#18C4A8] shrink-0" aria-hidden="true" />
-                <span>WhatsApp Direct</span>
-              </a>
             </div>
           </div>
 
-          {/* Right Column: Editorial Specification Panel */}
-          <aside
-            aria-label="Professional Specification"
-            className="lg:col-span-5 rounded-lg border border-white/12 bg-[#111318]"
+          {/* Right Decorative GrowthPilot Brand Watermark */}
+          <div
+            aria-hidden="true"
+            className="hidden lg:flex lg:col-span-5 items-center justify-center relative"
           >
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5 sm:px-6">
-              <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#F4F5F7]">
-                Overview
-              </span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#18C4A8]">
-                No Agency Handoffs
+            <div className="relative flex h-[24rem] w-[24rem] items-center justify-center rounded-full border border-[#C5A265]/20 bg-white/[0.015]">
+              <div className="absolute inset-6 rounded-full border border-white/8" />
+              <div className="absolute inset-14 rounded-full border border-[#18C4A8]/15" />
+              <img
+                src={siteConfig.assets.emblemSvg}
+                alt=""
+                width={220}
+                height={220}
+                loading="eager"
+                decoding="async"
+                className="h-52 w-52 select-none object-contain opacity-[0.88] drop-shadow-[0_0_48px_rgba(197,162,101,0.22)]"
+              />
+              <span className="absolute -bottom-3 rounded-full border border-[#C5A265]/35 bg-[#121210] px-4 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-[#C5A265]">
+                Navigate Growth With Intelligence
               </span>
             </div>
+          </div>
+        </div>
 
-            <dl className="divide-y divide-white/10 px-5 sm:px-6">
-              {engagementLedgerRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="grid grid-cols-1 gap-1.5 py-3.5 sm:grid-cols-12 sm:gap-4"
-                >
-                  <dt className="sm:col-span-4 font-mono text-xs uppercase tracking-wider text-[#8890A0]">
-                    {row.label}
-                  </dt>
-                  <dd className="sm:col-span-8 text-sm text-[#F4F5F7] leading-snug">
-                    {row.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-
-            <div className="flex items-center justify-between border-t border-white/10 bg-[#090A0D]/55 px-5 py-3.5 sm:px-6">
-              <span className="font-mono text-xs text-[#A6ADBB]">
-                Reply window: {siteConfig.contact.responseWindow}
-              </span>
-              <button
-                type="button"
-                onClick={scrollToNextSection}
-                className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-[#18C4A8] hover:text-[#F4F5F7] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8] rounded-sm"
+        {/* Bottom Supporting Contact & Navigation Strip */}
+        <div className="mt-16 flex flex-col gap-5 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs text-[#C5C0B5]">
+            {siteConfig.contact.email && (
+              <a
+                href={`mailto:${siteConfig.contact.email}`}
+                onClick={() =>
+                  trackConversionEvent('email_click', {
+                    contact_method: 'email',
+                    event_label: 'hero_direct_email',
+                  })
+                }
+                className="inline-flex items-center gap-1.5 hover:text-[#D4B57E] transition-colors break-all"
               >
-                <span>How It Works</span>
-                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </aside>
+                <Mail className="h-3.5 w-3.5 text-[#C5A265] shrink-0" aria-hidden="true" />
+                <span>{siteConfig.contact.email}</span>
+              </a>
+            )}
+            {siteConfig.contact.phone && (
+              <a
+                href={`tel:${siteConfig.contact.phone}`}
+                onClick={() =>
+                  trackConversionEvent('phone_click', {
+                    contact_method: 'phone',
+                    event_label: 'hero_direct_phone',
+                  })
+                }
+                className="inline-flex items-center gap-1.5 hover:text-[#D4B57E] transition-colors whitespace-nowrap"
+              >
+                <Phone className="h-3.5 w-3.5 text-[#C5A265] shrink-0" aria-hidden="true" />
+                <span>{siteConfig.contact.phone}</span>
+              </a>
+            )}
+            <a
+              href={whatsappDirectHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() =>
+                trackConversionEvent('whatsapp_click', {
+                  contact_method: 'whatsapp',
+                  event_label: 'hero_direct_whatsapp',
+                })
+              }
+              className="inline-flex items-center gap-1.5 hover:text-[#18C4A8] transition-colors whitespace-nowrap"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-[#18C4A8] shrink-0" aria-hidden="true" />
+              <span>WhatsApp Direct</span>
+            </a>
+          </div>
+
+          <button
+            type="button"
+            onClick={scrollToNextSection}
+            className="inline-flex items-center gap-2 self-start sm:self-auto font-mono text-[11px] uppercase tracking-[0.18em] text-[#C5A265] hover:text-[#F6F4EF] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A265] rounded-sm"
+          >
+            <span>Explore Services</span>
+            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       </div>
     </section>

@@ -48,7 +48,12 @@ interface FailedDeliveryContext {
   formData: ContactFormPayload;
 }
 
-export const ContactForm: React.FC = () => {
+export interface ContactFormProps {
+  variant?: 'dark' | 'light';
+}
+
+export const ContactForm: React.FC<ContactFormProps> = ({ variant = 'dark' }) => {
+  void variant;
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
   const [formData, setFormData] = useState<ContactFormPayload>(INITIAL_FORM_DATA);
@@ -725,7 +730,7 @@ export const ContactForm: React.FC = () => {
         </div>
 
         {/* Submit Action */}
-        <div className="pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="pt-2 flex flex-col gap-4">
           <p className="text-xs text-[#8890A0]">
             Fields marked with <span className="text-[#18C4A8]">*</span> are required.
           </p>
@@ -733,7 +738,7 @@ export const ContactForm: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center gap-2 rounded-md bg-[#F4F5F7] px-7 py-3 text-sm sm:text-base font-semibold text-[#090A0D] transition-colors duration-150 hover:bg-[#18C4A8] disabled:cursor-not-allowed disabled:opacity-75 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-sm bg-[#F4F5F7] px-7 py-3 text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-[#090A0D] transition-colors duration-150 hover:bg-[#18C4A8] disabled:cursor-not-allowed disabled:opacity-75 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18C4A8]"
           >
             {submitting ? (
               <>

@@ -20,14 +20,11 @@ export interface HomeSectionLink {
 
 export const homeSectionQuickLinks: HomeSectionLink[] = [
   { label: 'Overview', sectionId: 'stage-hero', stageCode: '01' },
-  { label: 'Diagnosis', sectionId: 'stage-story', stageCode: '02' },
+  { label: 'Who We Are', sectionId: 'stage-story', stageCode: '02' },
   { label: 'Services', sectionId: 'stage-services', stageCode: '03' },
-  { label: 'Industries', sectionId: 'stage-industries', stageCode: '04' },
-  { label: 'Process', sectionId: 'stage-process', stageCode: '05' },
-  { label: 'Tracking', sectionId: 'stage-measurement', stageCode: '06' },
-  { label: 'Why Direct', sectionId: 'stage-why', stageCode: '07' },
-  { label: 'FAQ', sectionId: 'stage-faq', stageCode: '08' },
-  { label: 'Contact', sectionId: 'stage-contact', stageCode: '09' },
+  { label: 'Process', sectionId: 'stage-process', stageCode: '04' },
+  { label: 'Get Review', sectionId: 'stage-cta', stageCode: '05' },
+  { label: 'Contact', sectionId: 'stage-contact', stageCode: '06' },
 ];
 
 export const footerNavigation = {

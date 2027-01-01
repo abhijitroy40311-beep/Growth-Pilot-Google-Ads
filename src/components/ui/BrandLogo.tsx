@@ -3,11 +3,13 @@ import { siteConfig } from '../../data/siteConfig';
 
 interface BrandLogoProps {
   variant?: 'navbar' | 'footer' | 'emblem-only';
+  tone?: 'dark' | 'light';
   className?: string;
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   variant = 'navbar',
+  tone = 'dark',
   className = '',
 }) => {
   if (variant === 'emblem-only') {
@@ -50,9 +52,13 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           className="h-full w-full object-contain"
         />
       </span>
-      <span className="font-display font-bold tracking-[-0.03em] text-lg sm:text-[1.2rem] leading-none text-[#F4F5F7]">
+      <span
+        className={`font-display font-bold tracking-[-0.03em] text-lg sm:text-[1.2rem] leading-none ${
+          tone === 'light' ? 'text-[#171614]' : 'text-[#F6F4EF]'
+        }`}
+      >
         <span>Growth</span>
-        <span className="text-[#18C4A8]">Pilot</span>
+        <span className={tone === 'light' ? 'text-[#0F9B84]' : 'text-[#18C4A8]'}>Pilot</span>
       </span>
     </span>
   );
